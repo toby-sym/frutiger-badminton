@@ -508,7 +508,7 @@ namespace FrutigerBadminton
         {
             if (!courtCamera) return;
             cameraBasePosition = courtLevelView ? new Vector3(0f, 3.85f, -13f) : new Vector3(12f, 10f, -19f);
-            courtCameraFollowOffset = new Vector3(-1.3f, 1.3f, -2.3f);
+            courtCameraFollowOffset = new Vector3(-1.3f, 1.55f, -3.7f);
             cameraRestPosition = CameraTargetPosition();
             cameraLookRestPosition = CameraLookTarget();
             courtCamera.position = cameraRestPosition;
@@ -537,8 +537,8 @@ namespace FrutigerBadminton
             if (!courtLevelView || titleScreenActive || !player)
                 return courtLevelView ? new Vector3(0f, .7f, 0f) : new Vector3(0f, .3f, 0f);
 
-            Vector3 focus = player.position + new Vector3(-1.3f, 3f, 7.5f);
-            if (flightActive && shuttle) focus = Vector3.Lerp(focus, shuttle.position, .12f);
+            Vector3 focus = player.position + new Vector3(-1.3f, 2.15f, 8.5f);
+            if (flightActive && shuttle) focus = Vector3.Lerp(focus, shuttle.position, .18f);
             return focus;
         }
 
