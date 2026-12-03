@@ -18,6 +18,10 @@ namespace FrutigerBadminton
         const int MaxUpgradeLevel = 5;
         const float CameraShakeDuration = .18f;
         const float ShotInputBufferDuration = .32f;
+        const float DefaultMusicVolume = .32f;
+        const float DefaultSfxVolume = .9f;
+        const string MusicVolumePreference = "Frutiger.MusicVolume";
+        const string SfxVolumePreference = "Frutiger.SfxVolume";
         static readonly Rect ControlsPanelRect = new Rect(16f, 16f, 320f, 360f);
         static readonly Rect CompactControlsPanelRect = new Rect(16f, 16f, 260f, 112f);
         static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
@@ -69,6 +73,7 @@ namespace FrutigerBadminton
         TrailRenderer shuttleTrail;
         TrailRenderer dashTrail;
         AudioSource rallyAudio;
+        AudioSource musicAudio;
         AudioClip dashAudioClip;
         AudioClip playerPointAudioClip;
         AudioClip rivalPointAudioClip;
@@ -154,7 +159,10 @@ namespace FrutigerBadminton
         bool upgradeDraftActive;
         bool matchComplete;
         bool matchWon;
-        bool audioMuted;
+        float musicVolume = DefaultMusicVolume;
+        float sfxVolume = DefaultSfxVolume;
+        float lastMusicVolume = DefaultMusicVolume;
+        float lastSfxVolume = DefaultSfxVolume;
         bool courtLevelView;
         bool showControls;
         MatchMode matchMode = MatchMode.Singles;
@@ -181,13 +189,26 @@ namespace FrutigerBadminton
         void Start()
         {
             Time.timeScale = 1f;
-            audioMuted = PlayerPrefs.GetInt("Frutiger.AudioMuted", 0) != 0;
+            bool hasMusicPreference = PlayerPrefs.HasKey(MusicVolumePreference);
+            bool hasSfxPreference = PlayerPrefs.HasKey(SfxVolumePreference);
+            musicVolume = Mathf.Clamp01(PlayerPrefs.GetFloat(MusicVolumePreference, DefaultMusicVolume));
+            sfxVolume = Mathf.Clamp01(PlayerPrefs.GetFloat(SfxVolumePreference, DefaultSfxVolume));
+            // Honor existing players' previous master mute on their first launch after this update.
+            if (!hasMusicPreference && !hasSfxPreference && PlayerPrefs.GetInt("Frutiger.AudioMuted", 0) != 0)
+            {
+                musicVolume = 0f;
+                sfxVolume = 0f;
+                PlayerPrefs.SetFloat(MusicVolumePreference, musicVolume);
+                PlayerPrefs.SetFloat(SfxVolumePreference, sfxVolume);
+                PlayerPrefs.Save();
+            }
+            if (musicVolume > .001f) lastMusicVolume = musicVolume;
+            if (sfxVolume > .001f) lastSfxVolume = sfxVolume;
             courtLevelView = PlayerPrefs.GetInt("Frutiger.CourtLevelView", 1) != 0;
             showControls = PlayerPrefs.GetInt("Frutiger.ShowControls", 1) != 0;
             matchMode = (MatchMode)Mathf.Clamp(PlayerPrefs.GetInt("Frutiger.MatchMode", (int)MatchMode.Singles), 0, 1);
             matchDifficulty = (MatchDifficulty)Mathf.Clamp(PlayerPrefs.GetInt("Frutiger.MatchDifficulty", (int)MatchDifficulty.Club), 0, 2);
             pointsToWin = PlayerPrefs.GetInt("Frutiger.MatchPoints", 21) == 15 ? 15 : 21;
-            AudioListener.volume = audioMuted ? 0f : 1f;
             if (PlayerPrefs.HasKey("Frutiger.Fullscreen"))
                 Screen.fullScreen = PlayerPrefs.GetInt("Frutiger.Fullscreen") != 0;
             var playerObject = GameObject.Find("Player silhouette");
@@ -356,12 +377,12 @@ namespace FrutigerBadminton
 
             if (titleMenuPage != TitleMenuPage.Home)
             {
-                int optionCount = titleMenuPage == TitleMenuPage.Settings ? 4
+                int optionCount = titleMenuPage == TitleMenuPage.Settings ? 5
                     : titleMenuPage == TitleMenuPage.MatchSetup ? 5 : 1;
                 if (up) titleMenuSelection = (titleMenuSelection + optionCount - 1) % optionCount;
                 if (down) titleMenuSelection = (titleMenuSelection + 1) % optionCount;
-                if (titleMenuPage == TitleMenuPage.Settings && titleMenuSelection < 3 && (left || right))
-                    ToggleSetting(titleMenuSelection);
+                if (titleMenuPage == TitleMenuPage.Settings && titleMenuSelection < 4 && (left || right))
+                    AdjustSetting(titleMenuSelection, right ? 1f : -1f);
                 if (titleMenuPage == TitleMenuPage.MatchSetup && titleMenuSelection < 3 && (left || right))
                     ToggleMatchOption(titleMenuSelection);
                 if (back)
@@ -405,7 +426,7 @@ namespace FrutigerBadminton
                 return;
             }
 
-            if (titleMenuPage == TitleMenuPage.Settings && option < 3)
+            if (titleMenuPage == TitleMenuPage.Settings && option < 4)
             {
                 ToggleSetting(option);
                 return;
@@ -419,19 +440,20 @@ namespace FrutigerBadminton
         {
             if (option == 0)
             {
-                audioMuted = !audioMuted;
-                AudioListener.volume = audioMuted ? 0f : 1f;
-                PlayerPrefs.SetInt("Frutiger.AudioMuted", audioMuted ? 1 : 0);
-                PlayerPrefs.Save();
+                SetMusicVolume(musicVolume > .001f ? 0f : Mathf.Max(.1f, lastMusicVolume));
             }
             else if (option == 1)
+            {
+                SetSfxVolume(sfxVolume > .001f ? 0f : Mathf.Max(.1f, lastSfxVolume));
+            }
+            else if (option == 2)
             {
                 bool requestedFullscreen = !Screen.fullScreen;
                 Screen.fullScreen = requestedFullscreen;
                 PlayerPrefs.SetInt("Frutiger.Fullscreen", requestedFullscreen ? 1 : 0);
                 PlayerPrefs.Save();
             }
-            else if (option == 2)
+            else if (option == 3)
             {
                 courtLevelView = !courtLevelView;
                 ApplyCameraView();
@@ -443,6 +465,13 @@ namespace FrutigerBadminton
                 titleMenuPage = TitleMenuPage.Home;
                 titleMenuSelection = 0;
             }
+        }
+
+        void AdjustSetting(int option, float direction)
+        {
+            if (option == 0) SetMusicVolume(musicVolume + direction * .05f);
+            else if (option == 1) SetSfxVolume(sfxVolume + direction * .05f);
+            else ToggleSetting(option);
         }
 
         void ToggleMatchOption(int option)
@@ -522,8 +551,17 @@ namespace FrutigerBadminton
             rallyAudio = gameObject.AddComponent<AudioSource>();
             rallyAudio.playOnAwake = false;
             rallyAudio.spatialBlend = 0f;
-            rallyAudio.volume = .48f;
+            rallyAudio.volume = .48f * sfxVolume;
             rallyAudio.dopplerLevel = 0f;
+
+            musicAudio = gameObject.AddComponent<AudioSource>();
+            musicAudio.playOnAwake = false;
+            musicAudio.loop = true;
+            musicAudio.spatialBlend = 0f;
+            musicAudio.volume = musicVolume;
+            musicAudio.dopplerLevel = 0f;
+            musicAudio.clip = CreateAeroMusicLoop();
+            musicAudio.Play();
 
             shotAudioClips[(int)ShotStyle.Clear] = CreateTone("Aero clear chime", 720f, 510f, .22f, .16f);
             shotAudioClips[(int)ShotStyle.Drop] = CreateTone("Feather drop ping", 920f, 660f, .18f, .14f);
@@ -532,6 +570,129 @@ namespace FrutigerBadminton
             dashAudioClip = CreateTone("Aero dash sweep", 180f, 680f, .19f, .18f);
             playerPointAudioClip = CreateTone("Aqua point arpeggio", 520f, 920f, .42f, .2f);
             rivalPointAudioClip = CreateTone("Coral point fall", 660f, 250f, .38f, .17f);
+        }
+
+        void SetMusicVolume(float volume)
+        {
+            musicVolume = Mathf.Clamp01(volume);
+            if (musicVolume > .001f) lastMusicVolume = musicVolume;
+            if (musicAudio) musicAudio.volume = musicVolume;
+            PlayerPrefs.SetFloat(MusicVolumePreference, musicVolume);
+            PlayerPrefs.Save();
+        }
+
+        void SetSfxVolume(float volume)
+        {
+            sfxVolume = Mathf.Clamp01(volume);
+            if (sfxVolume > .001f) lastSfxVolume = sfxVolume;
+            if (rallyAudio) rallyAudio.volume = .48f * sfxVolume;
+            PlayerPrefs.SetFloat(SfxVolumePreference, sfxVolume);
+            PlayerPrefs.Save();
+        }
+
+        AudioClip CreateAeroMusicLoop()
+        {
+            const int sampleRate = 22050;
+            const int beatsPerMinute = 112;
+            const int beatsPerLoop = 16;
+            float beatDuration = 60f / beatsPerMinute;
+            float loopDuration = beatsPerLoop * beatDuration;
+            int frameCount = Mathf.RoundToInt(sampleRate * loopDuration);
+            var samples = new float[frameCount * 2];
+            int[] chordRoots = { 48, 43, 45, 41 }; // C, G, Am, F: a bright, original four-bar cycle.
+            int[][] chordVoicings =
+            {
+                new[] { 0, 4, 7, 9 },
+                new[] { 0, 4, 7, 9 },
+                new[] { 0, 3, 7, 10 },
+                new[] { 0, 4, 7, 11 }
+            };
+            int[] melodyNotes =
+            {
+                72, -1, 76, 79, 81, -1, 79, 76,
+                74, -1, 79, 83, 81, 79, -1, 76,
+                76, 81, 84, -1, 83, 81, 79, -1,
+                72, 77, 81, 84, 81, 79, 77, -1
+            };
+
+            for (int frame = 0; frame < frameCount; frame++)
+            {
+                float time = frame / (float)sampleRate;
+                float beatPosition = time / beatDuration;
+                int beat = Mathf.FloorToInt(beatPosition) % beatsPerLoop;
+                int bar = beat / 4;
+                float beatFraction = beatPosition - Mathf.Floor(beatPosition);
+                float barTime = beatPosition % 4f * beatDuration;
+                int eighth = Mathf.FloorToInt(beatPosition * 2f) % melodyNotes.Length;
+                float eighthDuration = beatDuration * .5f;
+                float eighthTime = (beatPosition * 2f - Mathf.Floor(beatPosition * 2f)) * eighthDuration;
+
+                float padEnvelope = Mathf.Min(Mathf.Clamp01(barTime / .12f), Mathf.Clamp01((4f * beatDuration - barTime) / .18f));
+                float pad = 0f;
+                for (int voice = 0; voice < chordVoicings[bar].Length; voice++)
+                {
+                    float frequency = MidiFrequency(chordRoots[bar] + chordVoicings[bar][voice] + 12);
+                    float phase = 2f * Mathf.PI * frequency * barTime;
+                    pad += (Mathf.Sin(phase) + .24f * Mathf.Sin(phase * 2f)) * .033f * padEnvelope;
+                }
+
+                int melodyNote = melodyNotes[eighth];
+                float melody = 0f;
+                if (melodyNote >= 0)
+                {
+                    float frequency = MidiFrequency(melodyNote);
+                    float envelope = Mathf.Clamp01(eighthTime / .009f) * Mathf.Exp(-eighthTime * 7.5f);
+                    float phase = 2f * Mathf.PI * frequency * eighthTime;
+                    melody = (Mathf.Sin(phase) + .24f * Mathf.Sin(phase * 2f) + .06f * Mathf.Sin(phase * 3f)) * envelope * .14f;
+                }
+
+                int bassNote = chordRoots[bar] - 12 + (beat % 4 == 2 ? 7 : 0);
+                float bassEnvelope = Mathf.Clamp01(beatFraction * beatDuration / .008f) * Mathf.Exp(-beatFraction * beatDuration * 5.5f);
+                float bassPhase = 2f * Mathf.PI * MidiFrequency(bassNote) * beatFraction * beatDuration;
+                float bass = (Mathf.Sin(bassPhase) + .18f * Mathf.Sin(bassPhase * 2f)) * bassEnvelope * .105f;
+
+                float kick = 0f;
+                if (beat % 4 == 0)
+                {
+                    float pitchSweep = 82f * beatFraction - 18f * beatFraction * beatFraction;
+                    float kickPhase = 2f * Mathf.PI * pitchSweep * beatDuration;
+                    kick = Mathf.Sin(kickPhase) * Mathf.Exp(-beatFraction * 27f) * .105f;
+                }
+
+                float hat = 0f;
+                if (eighth % 2 == 1)
+                    hat = NoiseSample(frame) * Mathf.Exp(-eighthTime * 52f) * .018f;
+
+                float loopEdge = Mathf.Min(Mathf.Clamp01(time / .025f), Mathf.Clamp01((loopDuration - time) / .025f));
+                float center = (pad + melody + bass + kick + hat) * loopEdge;
+                float pan = (bar % 2 == 0 ? .015f : -.015f) + melody * .05f;
+                samples[frame * 2] = Mathf.Clamp(center + pan, -.95f, .95f);
+                samples[frame * 2 + 1] = Mathf.Clamp(center - pan, -.95f, .95f);
+            }
+
+            AudioClip clip = AudioClip.Create("Cloudline rally loop", frameCount, 2, sampleRate, false);
+            clip.SetData(samples, 0);
+            ownedAudioClips.Add(clip);
+            return clip;
+        }
+
+        static float MidiFrequency(int midiNote)
+        {
+            return 440f * Mathf.Pow(2f, (midiNote - 69) / 12f);
+        }
+
+        static float NoiseSample(int frame)
+        {
+            unchecked
+            {
+                uint value = (uint)frame + 0x9e3779b9u;
+                value ^= value >> 16;
+                value *= 0x7feb352du;
+                value ^= value >> 15;
+                value *= 0x846ca68bu;
+                value ^= value >> 16;
+                return ((value & 0xffffu) / 32767.5f) - 1f;
+            }
         }
 
         AudioClip CreateTone(string clipName, float startFrequency, float endFrequency, float duration, float volume)
@@ -2119,24 +2280,29 @@ namespace FrutigerBadminton
             else
             {
                 GUI.color = Color.white;
-                GUI.Label(new Rect(mainPanel.x + 36f, top + 238f, mainWidth - 72f, 34f), "PREFERENCES", titleSubtitleStyle);
-                string audio = audioMuted ? "AUDIO     OFF" : "AUDIO     ON";
+                GUI.Label(new Rect(mainPanel.x + 36f, top + 238f, mainWidth - 72f, 34f), "SOUND & DISPLAY", titleSubtitleStyle);
                 string display = Screen.fullScreen ? "DISPLAY     FULLSCREEN" : "DISPLAY     WINDOWED";
                 string cameraView = courtLevelView ? "CAMERA     COURT LEVEL" : "CAMERA     OVERVIEW";
                 float buttonWidth = mainWidth - 72f;
-                if (DrawTitleButton(new Rect(mainPanel.x + 36f, top + 282f, buttonWidth, 50f), audio, titleMenuSelection == 0))
-                    ToggleSetting(0);
-                if (DrawTitleButton(new Rect(mainPanel.x + 36f, top + 344f, buttonWidth, 50f), display, titleMenuSelection == 1))
-                    ToggleSetting(1);
-                if (DrawTitleButton(new Rect(mainPanel.x + 36f, top + 406f, buttonWidth, 50f), cameraView, titleMenuSelection == 2))
+                DrawVolumeSetting(new Rect(mainPanel.x + 36f, top + 282f, buttonWidth, 50f), "MUSIC", 0, ref musicVolume);
+                DrawVolumeSetting(new Rect(mainPanel.x + 36f, top + 344f, buttonWidth, 50f), "SOUND FX", 1, ref sfxVolume);
+                if (DrawTitleButton(new Rect(mainPanel.x + 36f, top + 406f, buttonWidth, 50f), display, titleMenuSelection == 2))
+                {
+                    titleMenuSelection = 2;
                     ToggleSetting(2);
-                if (DrawTitleButton(new Rect(mainPanel.x + 36f, top + 468f, buttonWidth, 50f), "BACK TO MENU", titleMenuSelection == 3))
+                }
+                if (DrawTitleButton(new Rect(mainPanel.x + 36f, top + 468f, buttonWidth, 50f), cameraView, titleMenuSelection == 3))
+                {
+                    titleMenuSelection = 3;
+                    ToggleSetting(3);
+                }
+                if (DrawTitleButton(new Rect(mainPanel.x + 36f, top + 530f, buttonWidth, 44f), "BACK TO MENU", titleMenuSelection == 4))
                 {
                     titleMenuPage = TitleMenuPage.Home;
                     titleMenuSelection = 0;
                 }
                 GUI.color = new Color(.66f, .91f, .94f);
-                GUI.Label(new Rect(mainPanel.x + 36f, top + 532f, buttonWidth, 30f), "LEFT / RIGHT TO CHANGE  ·  A TO CONFIRM", hintStyle);
+                GUI.Label(new Rect(mainPanel.x + 36f, top + 580f, buttonWidth, 24f), "LEFT / RIGHT  ±5%     MOUSE  DRAG TO SET", hintStyle);
             }
 
             GUI.color = new Color(.48f, 1f, .94f);
@@ -2213,6 +2379,62 @@ namespace FrutigerBadminton
             bool clicked = GUI.Button(rect, label, titleButtonStyle);
             GUI.color = Color.white;
             return clicked;
+        }
+
+        void DrawVolumeSetting(Rect rect, string label, int option, ref float volume)
+        {
+            Rect track = new Rect(rect.x + 102f, rect.y + 20f, Mathf.Max(62f, rect.width - 164f), 10f);
+            Rect trackHit = new Rect(track.x - 7f, rect.y + 8f, track.width + 14f, 34f);
+            int controlId = GUIUtility.GetControlID(option == 0 ? 41971 : 41972, FocusType.Passive, rect);
+            Event currentEvent = Event.current;
+
+            if (currentEvent.type == EventType.MouseDown && currentEvent.button == 0 && rect.Contains(currentEvent.mousePosition))
+            {
+                titleMenuSelection = option;
+                if (trackHit.Contains(currentEvent.mousePosition))
+                {
+                    GUIUtility.hotControl = controlId;
+                    SetVolumeSettingValue(option, Mathf.Clamp01((currentEvent.mousePosition.x - track.x) / track.width));
+                }
+                currentEvent.Use();
+            }
+            else if (currentEvent.type == EventType.MouseDrag && GUIUtility.hotControl == controlId)
+            {
+                SetVolumeSettingValue(option, Mathf.Clamp01((currentEvent.mousePosition.x - track.x) / track.width));
+                currentEvent.Use();
+            }
+            else if (currentEvent.type == EventType.MouseUp && GUIUtility.hotControl == controlId)
+            {
+                GUIUtility.hotControl = 0;
+                currentEvent.Use();
+            }
+
+            bool selected = titleMenuSelection == option;
+            if (currentEvent.type == EventType.Repaint)
+            {
+                GUI.color = selected ? new Color(.15f, .66f, .66f, .93f) : new Color(.035f, .18f, .24f, .78f);
+                GUI.DrawTexture(rect, Texture2D.whiteTexture);
+                GUI.color = selected ? new Color(.015f, .13f, .18f) : new Color(.78f, .94f, .96f);
+                GUI.Label(new Rect(rect.x + 12f, rect.y, 82f, rect.height), label, labelStyle);
+
+                GUI.color = new Color(.015f, .08f, .12f, .72f);
+                GUI.DrawTexture(track, Texture2D.whiteTexture);
+                GUI.color = volume > .001f ? new Color(.43f, .99f, .92f) : new Color(.4f, .53f, .56f);
+                GUI.DrawTexture(new Rect(track.x, track.y, track.width * volume, track.height), Texture2D.whiteTexture);
+                float knobX = track.x + track.width * volume;
+                GUI.color = new Color(.85f, 1f, .98f);
+                GUI.DrawTexture(new Rect(knobX - 6f, track.y - 4f, 12f, 18f), Texture2D.whiteTexture);
+                GUI.color = selected ? new Color(.015f, .13f, .18f) : new Color(.78f, .94f, .96f);
+                GUI.Label(new Rect(track.xMax + 10f, rect.y, rect.xMax - track.xMax - 14f, rect.height),
+                    Mathf.RoundToInt(volume * 100f) + "%", labelStyle);
+                GUI.color = Color.white;
+            }
+        }
+
+        void SetVolumeSettingValue(int option, float value)
+        {
+            if (option == 0) SetMusicVolume(value);
+            else SetSfxVolume(value);
         }
 
         void DrawPauseMenu(bool controllerConnected)
