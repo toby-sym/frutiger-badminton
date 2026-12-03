@@ -34,6 +34,15 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
   sleep 12
   import -window root "$capture_dir/title.png"
   xdotool windowfocus "$window"
+  # Capture game-loop inputs and the payoff each shot creates.
+  for key in Down Down Return; do
+    xdotool key --clearmodifiers "$key"
+    sleep 1
+  done
+  sleep 2
+  import -window root "$capture_dir/how-to-play.png"
+  xdotool key Escape
+  sleep 1
   # Exercise the title-menu settings before starting a match: keyboard navigation
   # changes each saved audio level, then the pointer drags the SFX slider directly.
   for key in Down Down Down Return; do
@@ -79,7 +88,7 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
   import -window root "$capture_dir/racket-swing.png"
   wait "$swing_clip_pid"
   ffmpeg -y -loglevel error -i "$capture_dir/racket-swing.mp4" \
-    -vf 'fps=4,scale=480:-2,tile=4x4' -frames:v 1 "$capture_dir/racket-swing-sheet.png"
+    -vf fps=4,scale=480:-2,tile=4x4 -frames:v 1 "$capture_dir/racket-swing-sheet.png"
   sleep 1
   import -window root "$capture_dir/rally-early.png"
   sleep 3
