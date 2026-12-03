@@ -108,7 +108,12 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
     xdotool key "$key"
     sleep .1
     import -window root "$capture_dir/shot-buffered-$shot_key_index.png"
-    sleep .28
+    if (( shot_key_index == 5 )); then
+      sleep .45
+      import -window root "$capture_dir/shot-buffer-expired.png"
+    else
+      sleep .28
+    fi
   done
   wait "$swing_clip_pid"
   ffmpeg -y -loglevel error -i "$capture_dir/racket-swing.mp4" \
