@@ -2115,8 +2115,8 @@ namespace FrutigerBadminton
             if (returnDirection == "HOLD")
                 return compact ? "HOLD · WATCH" : "HOLD POSITION  ·  Track the shuttle";
 
-            string movement = compact ? "GO " + returnDirection : "MOVE " + returnDirection;
-            return compact ? movement + " · RETURN" : movement + " · Reach the ring";
+            string returnMovement = compact ? "GO " + returnDirection : "MOVE " + returnDirection;
+            return compact ? returnMovement + " · RETURN" : returnMovement + " · Reach the ring";
         }
 
         string BufferedReturnDirection()
