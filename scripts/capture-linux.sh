@@ -41,6 +41,11 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
   done
   sleep 2
   import -window root "$capture_dir/how-to-play.png"
+  xdotool windowsize "$window" 1280 720
+  sleep 2
+  import -window "$window" "$capture_dir/how-to-play-1280x720.png"
+  xdotool windowsize "$window" 1920 1080
+  sleep 2
   xdotool key Escape
   sleep 1
   # Exercise the title-menu settings before starting a match: keyboard navigation
@@ -69,6 +74,14 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
   xdotool key Return
   sleep 8
   import -window root "$capture_dir/court.png"
+  xdotool windowsize "$window" 1280 720
+  sleep 2
+  import -window "$window" "$capture_dir/court-1280x720.png"
+  xdotool key F1
+  sleep 2
+  import -window "$window" "$capture_dir/compact-controls-1280x720.png"
+  xdotool windowsize "$window" 1920 1080
+  sleep 2
   xdotool key F1
   sleep 2
   import -window root "$capture_dir/compact-controls.png"
