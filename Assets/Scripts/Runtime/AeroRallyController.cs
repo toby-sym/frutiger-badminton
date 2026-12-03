@@ -48,6 +48,7 @@ namespace FrutigerBadminton
         readonly SoloUpgrade[] upgradeOffers = new SoloUpgrade[3];
         readonly AudioClip[] shotAudioClips = new AudioClip[4];
         MaterialPropertyBlock landingMarkerProperties;
+        MaterialPropertyBlock playerMarkerProperties;
         Transform player;
         Transform partner;
         Transform partnerTwo;
@@ -80,6 +81,7 @@ namespace FrutigerBadminton
         Gamepad rumblingGamepad;
         Transform courtCamera;
         Renderer landingMarkerRenderer;
+        Renderer playerMarkerRenderer;
         Mesh landingMarkerMesh;
         Material shuttleMaterial;
         Material corkMaterial;
@@ -188,6 +190,7 @@ namespace FrutigerBadminton
         void Awake()
         {
             landingMarkerProperties = new MaterialPropertyBlock();
+            playerMarkerProperties = new MaterialPropertyBlock();
         }
 
         void OnDisable()
@@ -953,10 +956,10 @@ namespace FrutigerBadminton
             mesh.RecalculateNormals();
             ownedObjects.Add(mesh);
             marker.AddComponent<MeshFilter>().sharedMesh = mesh;
-            var renderer = marker.AddComponent<MeshRenderer>();
-            renderer.sharedMaterial = CreateMaterial("Universal Render Pipeline/Lit", new Color(.65f, 1f, .95f), .7f, .7f);
-            renderer.shadowCastingMode = ShadowCastingMode.Off;
-            renderer.receiveShadows = false;
+            playerMarkerRenderer = marker.AddComponent<MeshRenderer>();
+            playerMarkerRenderer.sharedMaterial = CreateMaterial("Universal Render Pipeline/Lit", new Color(.65f, 1f, .95f), .7f, .7f);
+            playerMarkerRenderer.shadowCastingMode = ShadowCastingMode.Off;
+            playerMarkerRenderer.receiveShadows = false;
             marker.SetActive(false);
         }
 
@@ -965,8 +968,20 @@ namespace FrutigerBadminton
             if (!playerMarker) return;
             if (!playerMarker.gameObject.activeSelf) playerMarker.gameObject.SetActive(true);
             playerMarker.position = new Vector3(player.position.x, GroundY + .14f, player.position.z);
-            float pulse = 1f + Mathf.Sin(Time.time * 2.4f) * .035f;
-            playerMarker.localScale = Vector3.one * pulse;
+            bool contactWindow = flightActive && playerMustReturn && CanPlayerReachShuttle();
+            float pulse = Mathf.Sin(Time.time * (contactWindow ? 10f : 2.4f)) * .5f + .5f;
+            float scale = contactWindow ? Mathf.Lerp(.94f, 1.14f, pulse) : 1f + (pulse - .5f) * .07f;
+            playerMarker.localScale = Vector3.one * scale;
+
+            Color aqua = new Color(.65f, 1f, .95f);
+            Color coral = new Color(1f, .53f, .43f);
+            Color tint = contactWindow ? Color.Lerp(aqua, coral, .78f) : aqua;
+            float brightness = contactWindow ? Mathf.Lerp(.86f, 1.22f, pulse) : .82f;
+            playerMarkerProperties.Clear();
+            playerMarkerProperties.SetColor(BaseColorId, tint * brightness);
+            playerMarkerProperties.SetColor(ColorId, tint * brightness);
+            playerMarkerProperties.SetColor(EmissionColorId, tint * (contactWindow ? Mathf.Lerp(.65f, 1.5f, pulse) : .7f));
+            playerMarkerRenderer.SetPropertyBlock(playerMarkerProperties);
         }
 
         void CreateReceiverMarkers()
@@ -1108,10 +1123,7 @@ namespace FrutigerBadminton
 
         bool TryPlayerShot(ShotStyle style)
         {
-            if (shuttle.position.z >= -.15f) return false;
-            float reach = 1.7f + upgradeLevels[(int)SoloUpgrade.ExtendedSweetSpot] * .16f + jumpHeight * .5f;
-            if (HorizontalDistance(player.position, shuttle.position) > reach || shuttle.position.y > GroundY + 2.9f + jumpHeight)
-                return false;
+            if (!CanPlayerReachShuttle()) return false;
 
             if (style == ShotStyle.Smash && jumpHeight < .8f)
                 return false;
@@ -1134,6 +1146,14 @@ namespace FrutigerBadminton
                        : style == ShotStyle.Drive ? "Glass drive" : "Sky smash";
             ShowMessage(hit + "  •  Rally " + rallyHits, .85f);
             return true;
+        }
+
+        bool CanPlayerReachShuttle()
+        {
+            if (!shuttle || shuttle.position.z >= -.15f) return false;
+            float reach = 1.7f + upgradeLevels[(int)SoloUpgrade.ExtendedSweetSpot] * .16f + jumpHeight * .5f;
+            return HorizontalDistance(player.position, shuttle.position) <= reach
+                && shuttle.position.y <= GroundY + 2.9f + jumpHeight;
         }
 
         void TryPlayerServe()
@@ -2165,6 +2185,8 @@ namespace FrutigerBadminton
         string RallyGuidance(bool compact)
         {
             if (playerServeReady) return compact ? "YOUR SERVE" : "SERVE  ·  Tap a shot";
+            if (!shotInputBuffered && flightActive && playerMustReturn && CanPlayerReachShuttle())
+                return compact ? "HIT NOW · SHOT" : "HIT WINDOW  ·  Tap a shot";
             if (shotInputBuffered)
             {
                 if (bufferedShotStyle == ShotStyle.Smash && jumpHeight < .8f)
@@ -2376,7 +2398,7 @@ namespace FrutigerBadminton
                     move,
                     jump + "      " + dash,
                     "MOVE TO OPEN LANES  ·  SHOTS AUTO-PLACE",
-                    "FOLLOW HUD TO RING  ·  TAP SHOT TO BUFFER",
+                    "RING WARMS AT REACH  ·  TAP SHOT TO BUFFER",
                     clear + "  ·  HIGH + DEEP",
                     drop + "  ·  SOFT + SHORT",
                     drive + "  ·  FAST + FLAT",
