@@ -2141,7 +2141,8 @@ namespace FrutigerBadminton
             GUI.color = new Color(.78f, .95f, .97f);
             float dashDuration = Mathf.Max(.55f, 1.05f - upgradeLevels[(int)SoloUpgrade.TurboDash] * .1f);
             float dashReady = 1f - Mathf.Clamp01(dashCooldown / dashDuration);
-            GUI.Label(new Rect(28f, 110f, 236f, 20f), dashCooldown <= 0f ? "AERO DASH  READY" : "AERO DASH  RECHARGING", hintStyle);
+            GUI.Label(new Rect(28f, 110f, 236f, 20f),
+                (controllerConnected ? "RB" : "SHIFT") + "  AERO DASH  " + (dashCooldown <= 0f ? "READY" : "RECHARGING"), hintStyle);
             GUI.color = new Color(.04f, .18f, .23f, .95f);
             GUI.DrawTexture(new Rect(28f, 131f, 236f, 5f), Texture2D.whiteTexture);
             GUI.color = Color.Lerp(new Color(1f, .56f, .53f), new Color(.3f, 1f, .82f), dashReady);
