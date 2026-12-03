@@ -102,6 +102,54 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
   # Exercise keyboard-only clear, drop and smash inputs across the first incoming
   # shot, capturing each buffered cue while the shuttle approaches the player.
   sleep 5.5
+  # Follow the live movement cue with keyboard input until the contact window opens.
+  # This is a scripted input check; it does not measure Windows input feel.
+  contact_window_found=0
+  dash_used=0
+  for attempt in $(seq 1 24); do
+    frame="$capture_dir/contact-window-search.png"
+    hud_image="$capture_dir/contact-window-hud.png"
+    import -window root "$frame"
+    convert "$frame" -crop 360x280+0+0 +repage -resize 200% -colorspace Gray "$hud_image"
+    hud_text="$(tesseract "$hud_image" stdout --psm 6 2>/dev/null | tr '[:upper:]' '[:lower:]')"
+    frame_text="$(printf "%s" "$hud_text" | tr "\n" " ")"
+    printf "Frame %02d: %s\n" "$attempt" "$frame_text" >> "$capture_dir/contact-window-guidance.txt"
+    if grep -qE "hit[[:space:]]*now|hit[[:space:]]*window" <<< "$hud_text"; then
+      cp "$frame" "$capture_dir/contact-window.png"
+      printf "The contact window appeared after %s cue checks.\n" "$attempt" > "$capture_dir/contact-window-result.txt"
+      contact_window_found=1
+      break
+    fi
+
+    move_key=""
+    if grep -qE "(go|move)[[:space:]]*left" <<< "$hud_text"; then move_key=a
+    elif grep -qE "(go|move)[[:space:]]*right" <<< "$hud_text"; then move_key=d
+    elif grep -qE "(go|move)[[:space:]]*in" <<< "$hud_text"; then move_key=w
+    elif grep -qE "(go|move)[[:space:]]*back" <<< "$hud_text"; then move_key=s
+    fi
+
+    if [[ -n "$move_key" ]]; then
+      xdotool keydown --clearmodifiers "$move_key"
+      sleep .04
+      if (( dash_used == 0 )); then
+        xdotool keydown Shift_L
+        sleep .16
+        xdotool keyup Shift_L
+        dash_used=1
+      else
+        sleep .2
+      fi
+      xdotool keyup "$move_key"
+    else
+      sleep .2
+    fi
+    sleep .05
+  done
+  if (( contact_window_found == 0 )); then
+    import -window root "$capture_dir/contact-window-not-reached.png"
+    printf "The scripted movement did not enter the contact window.\n" > "$capture_dir/contact-window-result.txt"
+  fi
+
   shot_key_index=0
   for key in q e r q e r; do
     shot_key_index=$((shot_key_index + 1))
