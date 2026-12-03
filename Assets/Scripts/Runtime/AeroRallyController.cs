@@ -2101,7 +2101,11 @@ namespace FrutigerBadminton
                 string shot = bufferedShotStyle == ShotStyle.Clear ? "CLEAR"
                     : bufferedShotStyle == ShotStyle.Drop ? "DROP"
                     : bufferedShotStyle == ShotStyle.Drive ? "DRIVE" : "SMASH";
-                return compact ? shot + " READY" : "MOVE IN · " + shot + " READY";
+                string direction = BufferedReturnDirection();
+                string movement = direction == "HOLD"
+                    ? (compact ? "HOLD" : "HOLD POSITION")
+                    : (compact ? "GO " + direction : "MOVE " + direction);
+                return movement + " · " + shot + " READY";
             }
             if (servePending || !flightActive)
                 return playerServesNext ? (compact ? "SERVE NEXT" : "READY  ·  Serve next")
@@ -2109,6 +2113,20 @@ namespace FrutigerBadminton
             if (!playerMustReturn) return compact ? "TO RIVALS" : "SHOT AWAY  ·  Recover";
             if (assignedFriendlyReceiver) return compact ? "TEAMMATE" : "TEAMMATE COVERING  ·  Be ready";
             return compact ? "YOUR RETURN" : "RETURN  ·  Move to the ring";
+        }
+
+        string BufferedReturnDirection()
+        {
+            Vector3 toLanding = flightTarget - player.position;
+            toLanding.y = 0f;
+            if (toLanding.sqrMagnitude < .49f) return "HOLD";
+
+            Vector3 forward = CameraForwardOnCourt();
+            Vector3 right = Vector3.Cross(Vector3.up, forward);
+            float lateral = Vector3.Dot(toLanding, right);
+            float depth = Vector3.Dot(toLanding, forward);
+            if (Mathf.Abs(lateral) > Mathf.Abs(depth)) return lateral > 0f ? "RIGHT" : "LEFT";
+            return depth > 0f ? "IN" : "BACK";
         }
 
         string MatchHudSummary()
