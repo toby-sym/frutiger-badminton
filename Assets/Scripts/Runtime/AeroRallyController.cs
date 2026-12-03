@@ -1614,6 +1614,7 @@ namespace FrutigerBadminton
         bool IsShotInput()
         {
             return Input.GetMouseButtonDown(0) || Input.GetMouseButtonDown(1)
+                || Input.GetKeyDown(KeyCode.Q) || Input.GetKeyDown(KeyCode.E)
                 || Input.GetKeyDown(KeyCode.F) || Input.GetKeyDown(KeyCode.R)
                 || IsGamepadShotInput();
         }
@@ -1640,9 +1641,12 @@ namespace FrutigerBadminton
         ShotStyle CurrentShotStyle()
         {
             Gamepad gamepad = Gamepad.current;
-            if (Input.GetMouseButtonDown(1) || (gamepad != null && gamepad.buttonWest.wasPressedThisFrame)) return ShotStyle.Drop;
+            if (Input.GetKeyDown(KeyCode.E) || Input.GetMouseButtonDown(1)
+                || (gamepad != null && gamepad.buttonWest.wasPressedThisFrame)) return ShotStyle.Drop;
             if (Input.GetKeyDown(KeyCode.F) || (gamepad != null && gamepad.buttonEast.wasPressedThisFrame)) return ShotStyle.Drive;
             if (Input.GetKeyDown(KeyCode.R) || (gamepad != null && gamepad.buttonNorth.wasPressedThisFrame)) return ShotStyle.Smash;
+            if (Input.GetKeyDown(KeyCode.Q) || Input.GetMouseButtonDown(0)
+                || (gamepad != null && gamepad.leftShoulder.wasPressedThisFrame)) return ShotStyle.Clear;
             return ShotStyle.Clear;
         }
 
@@ -2017,7 +2021,7 @@ namespace FrutigerBadminton
                 GUI.Label(new Rect(28f, 116f, 66f, 22f), "MOVE+", hintStyle);
                 GUI.Label(new Rect(104f, 116f, 220f, 22f), controllerConnected ? "A jump   ·   RB dash" : "Space jump   ·   Shift dash", hintStyle);
                 GUI.Label(new Rect(28f, 138f, 66f, 22f), "SHOTS", hintStyle);
-                GUI.Label(new Rect(104f, 138f, 220f, 20f), controllerConnected ? "LB clear  ·  X drop" : "LMB clear  ·  RMB drop", hintStyle);
+                GUI.Label(new Rect(104f, 138f, 220f, 20f), controllerConnected ? "LB clear  ·  X drop" : "Q/LMB clear  ·  E/RMB drop", hintStyle);
                 GUI.Label(new Rect(104f, 156f, 220f, 20f), controllerConnected ? "B drive  ·  Y smash" : "F drive  ·  R smash", hintStyle);
                 GUI.Label(new Rect(104f, 174f, 220f, 18f), "High + deep  ·  Soft + short", hintStyle);
                 GUI.Label(new Rect(104f, 192f, 220f, 18f), "Fast + flat  ·  Jump first", hintStyle);
@@ -2249,8 +2253,8 @@ namespace FrutigerBadminton
                 string move = controllerConnected ? "LEFT STICK / D-PAD     MOVE" : "WASD / ARROWS     MOVE";
                 string jump = controllerConnected ? "A     JUMP" : "SPACE     JUMP";
                 string dash = controllerConnected ? "RB     AERO DASH" : "SHIFT     AERO DASH";
-                string clear = controllerConnected ? "LB     CLEAR" : "LEFT CLICK     CLEAR";
-                string drop = controllerConnected ? "X     DROP" : "RIGHT CLICK     DROP";
+                string clear = controllerConnected ? "LB     CLEAR" : "Q / LEFT CLICK     CLEAR";
+                string drop = controllerConnected ? "X     DROP" : "E / RIGHT CLICK     DROP";
                 string drive = controllerConnected ? "B     DRIVE" : "F     DRIVE";
                 string smash = controllerConnected ? "Y     AIR SMASH" : "R     AIR SMASH";
                 string[] controls =

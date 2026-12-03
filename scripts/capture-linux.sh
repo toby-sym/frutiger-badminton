@@ -86,13 +86,15 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
   xdotool key f
   sleep 1
   import -window root "$capture_dir/racket-swing.png"
-  # Try several smash inputs across the first incoming shot so one frame can
-  # show the buffered-shot cue while the shuttle approaches the player.
+  # Exercise keyboard-only clear, drop and smash inputs across the first incoming
+  # shot, capturing each buffered cue while the shuttle approaches the player.
   sleep .5
-  for attempt in 1 2 3 4 5 6; do
-    xdotool key r
+  shot_key_index=0
+  for key in q e r q e r; do
+    shot_key_index=$((shot_key_index + 1))
+    xdotool key "$key"
     sleep .1
-    import -window root "$capture_dir/shot-buffered-$attempt.png"
+    import -window root "$capture_dir/shot-buffered-$shot_key_index.png"
     sleep .28
   done
   wait "$swing_clip_pid"
