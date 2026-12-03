@@ -101,7 +101,7 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
   import -window root "$capture_dir/racket-swing.png"
   # Exercise keyboard-only clear, drop and smash inputs across the first incoming
   # shot, capturing each buffered cue while the shuttle approaches the player.
-  sleep 1.5
+  sleep 5.5
   shot_key_index=0
   for key in q e r q e r; do
     shot_key_index=$((shot_key_index + 1))
@@ -109,7 +109,7 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
     sleep .1
     import -window root "$capture_dir/shot-buffered-$shot_key_index.png"
     if (( shot_key_index == 1 )); then
-      sleep .45
+      sleep 2
       import -window root "$capture_dir/return-guidance-after-buffer.png"
     elif (( shot_key_index == 5 )); then
       sleep 1
