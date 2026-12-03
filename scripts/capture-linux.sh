@@ -34,6 +34,29 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
   sleep 12
   import -window root "$capture_dir/title.png"
   xdotool windowfocus "$window"
+  # Exercise the title-menu settings before starting a match: keyboard navigation
+  # changes each saved audio level, then the pointer drags the SFX slider directly.
+  for key in Down Down Down Return; do
+    xdotool key --clearmodifiers "$key"
+    sleep 1
+  done
+  sleep 2
+  import -window root "$capture_dir/settings-default.png"
+  xdotool key Right
+  sleep 1
+  xdotool key Down
+  sleep 1
+  xdotool key Right
+  sleep 2
+  import -window root "$capture_dir/settings-keyboard-adjusted.png"
+  xdotool mousemove --window "$window" 700 594
+  xdotool mousedown 1
+  xdotool mousemove --window "$window" 870 594
+  xdotool mouseup 1
+  sleep 2
+  import -window root "$capture_dir/settings-mouse-adjusted.png"
+  xdotool key Escape
+  sleep 1
   xdotool key Return
   sleep 8
   import -window root "$capture_dir/court.png"
