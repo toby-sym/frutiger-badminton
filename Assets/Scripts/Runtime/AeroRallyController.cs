@@ -334,8 +334,7 @@ namespace FrutigerBadminton
                         if (shotInputBufferRemaining <= 0f)
                         {
                             shotInputBuffered = false;
-                            ShowMessage(bufferedShotStyle == ShotStyle.Smash && jumpHeight < .8f
-                                ? "Jump before a smash." : "Move closer to the shuttle.", .8f);
+                            ShowMessage(BufferedReturnTimeoutMessage(), 1.1f);
                         }
                     }
                 }
@@ -2112,7 +2111,12 @@ namespace FrutigerBadminton
                     : (compact ? "RECEIVE NEXT" : "READY  ·  Receive next");
             if (!playerMustReturn) return compact ? "TO RIVALS" : "SHOT AWAY  ·  Recover";
             if (assignedFriendlyReceiver) return compact ? "TEAMMATE" : "TEAMMATE COVERING  ·  Be ready";
-            return compact ? "YOUR RETURN" : "RETURN  ·  Move to the ring";
+            string returnDirection = BufferedReturnDirection();
+            if (returnDirection == "HOLD")
+                return compact ? "HOLD · WATCH" : "HOLD POSITION  ·  Track the shuttle";
+
+            string returnMovement = compact ? "GO " + returnDirection : "MOVE " + returnDirection;
+            return compact ? returnMovement + " · RETURN" : returnMovement + " · Reach the ring";
         }
 
         string BufferedReturnDirection()
@@ -2127,6 +2131,21 @@ namespace FrutigerBadminton
             float depth = Vector3.Dot(toLanding, forward);
             if (Mathf.Abs(lateral) > Mathf.Abs(depth)) return lateral > 0f ? "RIGHT" : "LEFT";
             return depth > 0f ? "IN" : "BACK";
+        }
+
+        string BufferedReturnTimeoutMessage()
+        {
+            if (bufferedShotStyle == ShotStyle.Smash && jumpHeight < .8f)
+                return "Jump before a smash.";
+
+            switch (BufferedReturnDirection())
+            {
+                case "LEFT": return "Move left to reach the shuttle.";
+                case "RIGHT": return "Move right to reach the shuttle.";
+                case "IN": return "Move in to reach the shuttle.";
+                case "BACK": return "Move back to reach the shuttle.";
+                default: return "Hold position and time your return.";
+            }
         }
 
         string MatchHudSummary()
@@ -2284,7 +2303,7 @@ namespace FrutigerBadminton
                     move,
                     jump + "      " + dash,
                     "MOVE TO OPEN LANES  ·  SHOTS AUTO-PLACE",
-                    "TAP A SHOT EARLY  ·  IT WAITS WHILE YOU MOVE IN",
+                    "FOLLOW HUD TO RING  ·  TAP SHOT TO BUFFER",
                     clear + "  ·  HIGH + DEEP",
                     drop + "  ·  SOFT + SHORT",
                     drive + "  ·  FAST + FLAT",
