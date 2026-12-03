@@ -2111,7 +2111,12 @@ namespace FrutigerBadminton
                     : (compact ? "RECEIVE NEXT" : "READY  ·  Receive next");
             if (!playerMustReturn) return compact ? "TO RIVALS" : "SHOT AWAY  ·  Recover";
             if (assignedFriendlyReceiver) return compact ? "TEAMMATE" : "TEAMMATE COVERING  ·  Be ready";
-            return compact ? "YOUR RETURN" : "RETURN  ·  Move to the ring";
+            string returnDirection = BufferedReturnDirection();
+            if (returnDirection == "HOLD")
+                return compact ? "HOLD · WATCH" : "HOLD POSITION  ·  Track the shuttle";
+
+            string movement = compact ? "GO " + returnDirection : "MOVE " + returnDirection;
+            return compact ? movement + " · RETURN" : movement + " · Reach the ring";
         }
 
         string BufferedReturnDirection()
@@ -2298,7 +2303,7 @@ namespace FrutigerBadminton
                     move,
                     jump + "      " + dash,
                     "MOVE TO OPEN LANES  ·  SHOTS AUTO-PLACE",
-                    "TAP A SHOT EARLY  ·  IT WAITS WHILE YOU MOVE IN",
+                    "FOLLOW HUD TO RING  ·  TAP SHOT TO BUFFER",
                     clear + "  ·  HIGH + DEEP",
                     drop + "  ·  SOFT + SHORT",
                     drive + "  ·  FAST + FLAT",

@@ -108,7 +108,10 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
     xdotool key "$key"
     sleep .1
     import -window root "$capture_dir/shot-buffered-$shot_key_index.png"
-    if (( shot_key_index == 5 )); then
+    if (( shot_key_index == 1 )); then
+      sleep .45
+      import -window root "$capture_dir/return-guidance-after-buffer.png"
+    elif (( shot_key_index == 5 )); then
       sleep 1
       import -window root "$capture_dir/shot-buffer-expired.png"
     else
