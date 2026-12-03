@@ -77,6 +77,7 @@ namespace FrutigerBadminton
         AudioClip dashAudioClip;
         AudioClip playerPointAudioClip;
         AudioClip rivalPointAudioClip;
+        Gamepad rumblingGamepad;
         Transform courtCamera;
         Renderer landingMarkerRenderer;
         Mesh landingMarkerMesh;
@@ -127,6 +128,9 @@ namespace FrutigerBadminton
         float serveDelay;
         float messageDelay;
         float shotInputBufferRemaining;
+        float controllerRumbleRemaining;
+        float controllerRumbleLow;
+        float controllerRumbleHigh;
         float friendlyHomeSide = -1f;
         int playerScore;
         int rivalScore;
@@ -184,6 +188,16 @@ namespace FrutigerBadminton
         void Awake()
         {
             landingMarkerProperties = new MaterialPropertyBlock();
+        }
+
+        void OnDisable()
+        {
+            StopControllerRumble();
+        }
+
+        void OnApplicationFocus(bool hasFocus)
+        {
+            if (!hasFocus) StopControllerRumble();
         }
 
         void Start()
@@ -274,6 +288,7 @@ namespace FrutigerBadminton
             if (pausePressed && !titleScreenActive && !upgradeDraftActive && !matchComplete) SetPaused(!isPaused);
 
             float deltaTime = Mathf.Min(Time.deltaTime, .05f);
+            UpdateControllerRumble(Mathf.Min(Time.unscaledDeltaTime, .05f));
             UpdateCameraFeedback(isPaused ? Mathf.Min(Time.unscaledDeltaTime, .05f) : deltaTime);
             if (titleScreenActive)
             {
@@ -766,6 +781,7 @@ namespace FrutigerBadminton
                 }
                 AeroHitEffect.Spawn(player.position + Vector3.up * .82f, new Color(.26f, .96f, 1f), .82f);
                 PlayAudioClip(dashAudioClip, .75f);
+                TriggerControllerRumble(.18f, .46f, .12f);
             }
             else if (dashPressed) ShowMessage("Aero dash is recharging.", .55f);
 
@@ -1107,6 +1123,7 @@ namespace FrutigerBadminton
                            : .83f;
             AeroHitEffect.Spawn(shuttle.position, PlayerShotTint(style), style == ShotStyle.Smash ? 1.55f : 1f);
             PlayShotAudio(style);
+            TriggerShotRumble(style);
             Launch(shuttle.position, target, duration, false, true, style);
             if (playerAnimation) playerAnimation.Swing(style == ShotStyle.Smash);
             rallyHits++;
@@ -1131,6 +1148,7 @@ namespace FrutigerBadminton
             const float duration = 1f;
             AeroHitEffect.Spawn(start, PlayerShotTint(style), style == ShotStyle.Smash ? 1.55f : 1f);
             PlayShotAudio(style);
+            TriggerShotRumble(style);
             Launch(start, target, duration, false, true, style);
             if (playerAnimation) playerAnimation.Swing(style == ShotStyle.Smash);
             rallyHits++;
@@ -1324,6 +1342,7 @@ namespace FrutigerBadminton
             playerScore++;
             playerServesNext = true;
             PlayAudioClip(playerPointAudioClip);
+            TriggerControllerRumble(.42f, .7f, .2f);
             CelebratePoint(new Color(.36f, 1f, .82f));
             bool finishedMatch = IsMatchComplete(out bool won);
             string score = playerScore + " — " + rivalScore;
@@ -1335,6 +1354,7 @@ namespace FrutigerBadminton
             rivalScore++;
             playerServesNext = false;
             PlayAudioClip(rivalPointAudioClip);
+            TriggerControllerRumble(.2f, .42f, .17f);
             CelebratePoint(new Color(1f, .54f, .69f));
             bool finishedMatch = IsMatchComplete(out bool won);
             FinishPoint((finishedMatch ? "Match point lost  " : "Point  ") + playerScore + " — " + rivalScore + "  " + result,
@@ -1608,6 +1628,59 @@ namespace FrutigerBadminton
         {
             message = text;
             messageDelay = duration;
+        }
+
+        void TriggerShotRumble(ShotStyle style)
+        {
+            float low = style == ShotStyle.Smash ? .48f
+                : style == ShotStyle.Drive ? .32f
+                : style == ShotStyle.Drop ? .16f : .24f;
+            float high = style == ShotStyle.Smash ? .9f
+                : style == ShotStyle.Drive ? .58f
+                : style == ShotStyle.Drop ? .3f : .42f;
+            float duration = style == ShotStyle.Smash ? .2f
+                : style == ShotStyle.Drive ? .14f : .11f;
+            TriggerControllerRumble(low, high, duration);
+        }
+
+        void TriggerControllerRumble(float low, float high, float duration)
+        {
+            Gamepad gamepad = Gamepad.current;
+            if (gamepad == null || duration <= 0f) return;
+
+            if (rumblingGamepad != gamepad)
+            {
+                StopControllerRumble();
+                rumblingGamepad = gamepad;
+            }
+
+            controllerRumbleLow = Mathf.Max(controllerRumbleLow, Mathf.Clamp01(low));
+            controllerRumbleHigh = Mathf.Max(controllerRumbleHigh, Mathf.Clamp01(high));
+            controllerRumbleRemaining = Mathf.Max(controllerRumbleRemaining, duration);
+            rumblingGamepad.SetMotorSpeeds(controllerRumbleLow, controllerRumbleHigh);
+        }
+
+        void UpdateControllerRumble(float deltaTime)
+        {
+            if (rumblingGamepad == null) return;
+            if (!rumblingGamepad.added || rumblingGamepad != Gamepad.current)
+            {
+                StopControllerRumble();
+                return;
+            }
+
+            controllerRumbleRemaining = Mathf.Max(0f, controllerRumbleRemaining - deltaTime);
+            if (controllerRumbleRemaining <= 0f) StopControllerRumble();
+        }
+
+        void StopControllerRumble()
+        {
+            if (rumblingGamepad != null && rumblingGamepad.added)
+                rumblingGamepad.SetMotorSpeeds(0f, 0f);
+            rumblingGamepad = null;
+            controllerRumbleRemaining = 0f;
+            controllerRumbleLow = 0f;
+            controllerRumbleHigh = 0f;
         }
 
         bool IsShotInput()
