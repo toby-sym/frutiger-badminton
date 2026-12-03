@@ -2013,28 +2013,30 @@ namespace FrutigerBadminton
                 GUI.Label(new Rect(28f, 72f, 66f, 22f), "MOVE", hintStyle);
                 GUI.Label(new Rect(104f, 72f, 220f, 22f), controllerConnected ? "Left stick / D-pad" : "WASD / arrows", labelStyle);
                 GUI.Label(new Rect(28f, 94f, 78f, 22f), "POSITION", hintStyle);
-                GUI.Label(new Rect(112f, 94f, 212f, 22f), "Move to place shots", labelStyle);
+                GUI.Label(new Rect(112f, 94f, 212f, 22f), "Move to open lanes", labelStyle);
                 GUI.Label(new Rect(28f, 116f, 66f, 22f), "MOVE+", hintStyle);
                 GUI.Label(new Rect(104f, 116f, 220f, 22f), controllerConnected ? "A jump   ·   RB dash" : "Space jump   ·   Shift dash", hintStyle);
                 GUI.Label(new Rect(28f, 138f, 66f, 22f), "SHOTS", hintStyle);
                 GUI.Label(new Rect(104f, 138f, 220f, 20f), controllerConnected ? "LB clear  ·  X drop" : "LMB clear  ·  RMB drop", hintStyle);
                 GUI.Label(new Rect(104f, 156f, 220f, 20f), controllerConnected ? "B drive  ·  Y smash" : "F drive  ·  R smash", hintStyle);
+                GUI.Label(new Rect(104f, 174f, 220f, 18f), "High + deep  ·  Soft + short", hintStyle);
+                GUI.Label(new Rect(104f, 192f, 220f, 18f), "Fast + flat  ·  Jump first", hintStyle);
                 GUI.color = new Color(.78f, .95f, .97f);
-                GUI.Label(new Rect(28f, 180f, 298f, 22f), RallyGuidance(false), labelStyle);
+                GUI.Label(new Rect(28f, 214f, 298f, 22f), RallyGuidance(false), labelStyle);
                 GUI.color = new Color(.64f, .84f, .88f);
-                GUI.Label(new Rect(28f, 204f, 298f, 18f), "FIRST TO " + pointsToWin + "  ·  WIN BY 2", hintStyle);
-                GUI.Label(new Rect(28f, 220f, 298f, 18f), "ODD LEFT  ·  EVEN RIGHT", hintStyle);
+                GUI.Label(new Rect(28f, 238f, 298f, 18f), "FIRST TO " + pointsToWin + "  ·  WIN BY 2", hintStyle);
+                GUI.Label(new Rect(28f, 256f, 298f, 18f), "ODD LEFT  ·  EVEN RIGHT", hintStyle);
 
                 float dashDuration = Mathf.Max(.55f, 1.05f - upgradeLevels[(int)SoloUpgrade.TurboDash] * .1f);
                 float dashReady = 1f - Mathf.Clamp01(dashCooldown / dashDuration);
-                GUI.Label(new Rect(28f, 238f, 160f, 22f), controllerConnected ? "RB  AERO DASH" : "SHIFT  AERO DASH", labelStyle);
-                GUI.Label(new Rect(190f, 238f, 136f, 22f), dashCooldown <= 0f ? "READY" : "RECHARGING", hintStyle);
+                GUI.Label(new Rect(28f, 274f, 160f, 22f), controllerConnected ? "RB  AERO DASH" : "SHIFT  AERO DASH", labelStyle);
+                GUI.Label(new Rect(190f, 274f, 136f, 22f), dashCooldown <= 0f ? "READY" : "RECHARGING", hintStyle);
                 GUI.color = new Color(.04f, .18f, .23f, .95f);
-                GUI.DrawTexture(new Rect(28f, 263f, 298f, 8f), Texture2D.whiteTexture);
+                GUI.DrawTexture(new Rect(28f, 299f, 298f, 8f), Texture2D.whiteTexture);
                 GUI.color = Color.Lerp(new Color(1f, .56f, .53f), new Color(.3f, 1f, .82f), dashReady);
-                GUI.DrawTexture(new Rect(28f, 263f, 298f * dashReady, 8f), Texture2D.whiteTexture);
+                GUI.DrawTexture(new Rect(28f, 299f, 298f * dashReady, 8f), Texture2D.whiteTexture);
                 GUI.color = Color.white;
-                GUI.Label(new Rect(28f, 278f, 298f, 20f), controllerConnected ? "START  PAUSE   /   A SELECT" : "ESC  PAUSE   /   ENTER SELECT", hintStyle);
+                GUI.Label(new Rect(28f, 314f, 298f, 20f), controllerConnected ? "START  PAUSE   /   A SELECT" : "ESC  PAUSE   /   ENTER SELECT", hintStyle);
             }
             else DrawCompactControls(controllerConnected);
 
@@ -2234,18 +2236,26 @@ namespace FrutigerBadminton
                 GUI.color = Color.white;
                 GUI.Label(new Rect(mainPanel.x + 36f, top + 238f, mainWidth - 72f, 34f), "RALLY CONTROLS", titleSubtitleStyle);
                 string move = controllerConnected ? "LEFT STICK / D-PAD     MOVE" : "WASD / ARROWS     MOVE";
-                string placement = "MOVE FOR POSITION     Auto shot placement";
                 string jump = controllerConnected ? "A     JUMP" : "SPACE     JUMP";
                 string dash = controllerConnected ? "RB     AERO DASH" : "SHIFT     AERO DASH";
                 string clear = controllerConnected ? "LB     CLEAR" : "LEFT CLICK     CLEAR";
                 string drop = controllerConnected ? "X     DROP" : "RIGHT CLICK     DROP";
                 string drive = controllerConnected ? "B     DRIVE" : "F     DRIVE";
                 string smash = controllerConnected ? "Y     AIR SMASH" : "R     AIR SMASH";
-                string[] controls = { move, placement, jump + "      " + dash, clear + "      " + drop, drive + "      " + smash };
+                string[] controls =
+                {
+                    move,
+                    jump + "      " + dash,
+                    "MOVE TO AN OPEN LANE  ·  SHOTS PLACE AUTOMATICALLY",
+                    clear + "  ·  HIGH + DEEP",
+                    drop + "  ·  SOFT + SHORT",
+                    drive + "  ·  FAST + FLAT",
+                    smash + "  ·  JUMP FIRST"
+                };
                 for (int i = 0; i < controls.Length; i++)
                 {
                     GUI.color = new Color(.66f, .91f, .94f);
-                    GUI.Label(new Rect(mainPanel.x + 40f, top + 284f + i * 38f, mainWidth - 80f, 30f), controls[i], labelStyle);
+                    GUI.Label(new Rect(mainPanel.x + 40f, top + 277f + i * 30f, mainWidth - 80f, 28f), controls[i], labelStyle);
                 }
                 if (DrawTitleButton(new Rect(mainPanel.x + 36f, top + 490f, mainWidth - 72f, 50f), "BACK TO MENU", true))
                 {
