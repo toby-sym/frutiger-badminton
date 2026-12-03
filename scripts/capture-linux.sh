@@ -86,6 +86,11 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
   xdotool key f
   sleep 1
   import -window root "$capture_dir/racket-swing.png"
+  # Attempt a smash during the first return and capture its feedback panel.
+  sleep .65
+  xdotool key r
+  sleep .15
+  import -window root "$capture_dir/shot-buffered.png"
   wait "$swing_clip_pid"
   ffmpeg -y -loglevel error -i "$capture_dir/racket-swing.mp4" \
     -vf fps=4,scale=480:-2,tile=4x4 -frames:v 1 "$capture_dir/racket-swing-sheet.png"
