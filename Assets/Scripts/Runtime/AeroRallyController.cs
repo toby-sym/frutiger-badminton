@@ -2257,7 +2257,8 @@ namespace FrutigerBadminton
                 {
                     move,
                     jump + "      " + dash,
-                    "MOVE TO AN OPEN LANE  ·  SHOTS PLACE AUTOMATICALLY",
+                    "MOVE TO OPEN LANES  ·  SHOTS AUTO-PLACE",
+                    "TAP A SHOT EARLY  ·  IT WAITS WHILE YOU MOVE IN",
                     clear + "  ·  HIGH + DEEP",
                     drop + "  ·  SOFT + SHORT",
                     drive + "  ·  FAST + FLAT",
@@ -2266,9 +2267,9 @@ namespace FrutigerBadminton
                 for (int i = 0; i < controls.Length; i++)
                 {
                     GUI.color = new Color(.66f, .91f, .94f);
-                    GUI.Label(new Rect(mainPanel.x + 40f, top + 277f + i * 30f, mainWidth - 80f, 28f), controls[i], labelStyle);
+                    GUI.Label(new Rect(mainPanel.x + 40f, top + 277f + i * 26f, mainWidth - 80f, 25f), controls[i], labelStyle);
                 }
-                if (DrawTitleButton(new Rect(mainPanel.x + 36f, top + 490f, mainWidth - 72f, 50f), "BACK TO MENU", true))
+                if (DrawTitleButton(new Rect(mainPanel.x + 36f, top + 504f, mainWidth - 72f, 50f), "BACK TO MENU", true))
                 {
                     titleMenuPage = TitleMenuPage.Home;
                     titleMenuSelection = 0;
