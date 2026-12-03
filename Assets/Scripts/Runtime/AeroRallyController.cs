@@ -2021,7 +2021,7 @@ namespace FrutigerBadminton
                 GUI.Label(new Rect(104f, 156f, 220f, 20f), controllerConnected ? "B drive  ·  Y smash" : "F drive  ·  R smash", hintStyle);
                 GUI.Label(new Rect(104f, 174f, 220f, 18f), "High + deep  ·  Soft + short", hintStyle);
                 GUI.Label(new Rect(104f, 192f, 220f, 18f), "Fast + flat  ·  Jump first", hintStyle);
-                GUI.color = new Color(.78f, .95f, .97f);
+                GUI.color = shotInputBuffered ? new Color(1f, .86f, .49f) : new Color(.78f, .95f, .97f);
                 GUI.Label(new Rect(28f, 214f, 298f, 22f), RallyGuidance(false), labelStyle);
                 GUI.color = new Color(.64f, .84f, .88f);
                 GUI.Label(new Rect(28f, 238f, 298f, 18f), "FIRST TO " + pointsToWin + "  ·  WIN BY 2", hintStyle);
@@ -2089,6 +2089,16 @@ namespace FrutigerBadminton
         string RallyGuidance(bool compact)
         {
             if (playerServeReady) return compact ? "YOUR SERVE" : "SERVE  ·  Tap a shot";
+            if (shotInputBuffered)
+            {
+                if (bufferedShotStyle == ShotStyle.Smash && jumpHeight < .8f)
+                    return compact ? "SMASH READY · JUMP" : "JUMP NOW · SMASH READY";
+
+                string shot = bufferedShotStyle == ShotStyle.Clear ? "CLEAR"
+                    : bufferedShotStyle == ShotStyle.Drop ? "DROP"
+                    : bufferedShotStyle == ShotStyle.Drive ? "DRIVE" : "SMASH";
+                return compact ? shot + " READY" : "MOVE IN · " + shot + " READY";
+            }
             if (servePending || !flightActive)
                 return playerServesNext ? (compact ? "SERVE NEXT" : "READY  ·  Serve next")
                     : (compact ? "RECEIVE NEXT" : "READY  ·  Receive next");
@@ -2119,8 +2129,9 @@ namespace FrutigerBadminton
             DrawGlassPanel(CompactControlsPanelRect, new Color(.035f, .19f, .25f, .94f), new Color(.01f, .065f, .12f, .95f));
             GUI.color = new Color(.49f, 1f, .94f);
             GUI.Label(new Rect(28f, 22f, 236f, 24f), "FRUTIGER BADMINTON", labelStyle);
-            GUI.color = new Color(.78f, .95f, .97f);
+            GUI.color = shotInputBuffered ? new Color(1f, .86f, .49f) : new Color(.78f, .95f, .97f);
             GUI.Label(new Rect(28f, 46f, 236f, 20f), RallyGuidance(true), hintStyle);
+            GUI.color = new Color(.78f, .95f, .97f);
             float dashDuration = Mathf.Max(.55f, 1.05f - upgradeLevels[(int)SoloUpgrade.TurboDash] * .1f);
             float dashReady = 1f - Mathf.Clamp01(dashCooldown / dashDuration);
             GUI.Label(new Rect(28f, 68f, 236f, 20f), dashCooldown <= 0f ? "AERO DASH  READY" : "AERO DASH  RECHARGING", hintStyle);

@@ -86,6 +86,15 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
   xdotool key f
   sleep 1
   import -window root "$capture_dir/racket-swing.png"
+  # Try several smash inputs across the first incoming shot so one frame can
+  # show the buffered-shot cue while the shuttle approaches the player.
+  sleep .5
+  for attempt in 1 2 3 4 5 6; do
+    xdotool key r
+    sleep .1
+    import -window root "$capture_dir/shot-buffered-$attempt.png"
+    sleep .28
+  done
   wait "$swing_clip_pid"
   ffmpeg -y -loglevel error -i "$capture_dir/racket-swing.mp4" \
     -vf fps=4,scale=480:-2,tile=4x4 -frames:v 1 "$capture_dir/racket-swing-sheet.png"
