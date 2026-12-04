@@ -1,6 +1,6 @@
 # Current status
 
-- The rally HUD now shows a 5 px shot-tinted bar for the remaining incoming shot buffer in both compact and full layouts. Windows x64 Development build `47286480523` passed. Linux capture `47286480305` confirmed the compact panel fits at 1280×720 and had no targeted runtime, assertion, shader, or C# error markers, but it did not show `CLEAR READY` or reach contact. Earlier run `47281271125` confirmed one scripted contact clear, not early buffering. The active countdown display and live Windows keyboard/controller timing, Windows frame pacing, and audio remain unverified.
+- The shot-buffer meter now keeps a faint aqua track visible at rest and fills in the selected shot colour while buffered. Windows x64 Development build `47288837631` passed. Linux capture `47288838343` showed the compact track beneath `YOUR SERVE · TAP SHOT` at 1280×720 without overlap and had no targeted runtime, assertion, shader, or C# errors. It did not show an active buffer or reach contact, so live shot timing and the active countdown remain unverified.
 
 - Project version is Unity 6000.0.64f1 with URP 17.0.4.
 - A generated stereo four-bar soundtrack now loops from the title screen through matches. The title settings provide separate saved music and SFX sliders, defaulting to 32% and 90%; keyboard and controller adjust in 5% steps, and mouse dragging sets a level directly. Existing saved master-mute preferences migrate to both sliders.
