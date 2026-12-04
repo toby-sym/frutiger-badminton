@@ -87,33 +87,92 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
   import -window root "$capture_dir/compact-controls.png"
   xdotool key F1
   sleep 2
+  # Keep the live rally at the smaller resolution to lighten software rendering
+  # and make scripted keyboard checks more responsive.
+  xdotool windowsize "$window" 1280 720
+  sleep 2
   # Attempt a serve and record the swing itself. The software renderer may
   # process an input several frames after xdotool sends it, so start the clip
   # first and inspect the whole response rather than one early still.
-  xdotool mousemove --window "$window" 960 420
-  ffmpeg -y -loglevel warning -f x11grab -framerate 12 -video_size 1920x1080 \
+  xdotool mousemove --window "$window" 640 280
+  ffmpeg -y -loglevel warning -f x11grab -framerate 12 -video_size 1280x720 \
     -i "$DISPLAY" -t 4 -vf scale=960:-2 -c:v libx264 -preset ultrafast \
     -pix_fmt yuv420p "$capture_dir/racket-swing.mp4" > "$capture_dir/racket-swing-ffmpeg.log" 2>&1 &
   swing_clip_pid=$!
   sleep .3
   xdotool key f
   sleep 1
-  import -window root "$capture_dir/racket-swing.png"
+  import -window "$window" "$capture_dir/racket-swing.png"
   # Exercise keyboard-only clear, drop and smash inputs across the first incoming
   # shot, capturing each buffered cue while the shuttle approaches the player.
-  sleep 5.5
+  sleep 1.8
+  # Follow the live movement cue with keyboard input until the contact window opens.
+  # This is a scripted input check; it does not measure Windows input feel.
+  contact_window_found=0
+  dash_used=0
+  for attempt in $(seq 1 24); do
+    frame="$capture_dir/contact-window-search.png"
+    hud_image="$capture_dir/contact-window-hud.png"
+    import -window "$window" "$frame"
+    convert "$frame" -crop 360x280+0+0 +repage -resize 200% -colorspace Gray "$hud_image"
+    hud_text="$(tesseract "$hud_image" stdout --psm 6 2>/dev/null | tr '[:upper:]' '[:lower:]')"
+    frame_text="$(printf "%s" "$hud_text" | tr "\n" " ")"
+    printf "Frame %02d: %s\n" "$attempt" "$frame_text" >> "$capture_dir/contact-window-guidance.txt"
+    if grep -qE "hit[[:space:]]*now|hit[[:space:]]*window" <<< "$hud_text"; then
+      cp "$frame" "$capture_dir/contact-window.png"
+      printf "The contact window appeared after %s cue checks.\n" "$attempt" > "$capture_dir/contact-window-result.txt"
+      contact_window_found=1
+      break
+    fi
+
+    move_key=""
+    if grep -qE "(go|move)[[:space:]]*left" <<< "$hud_text"; then move_key=a
+    elif grep -qE "(go|move)[[:space:]]*right" <<< "$hud_text"; then move_key=d
+    elif grep -qE "(go|move)[[:space:]]*in" <<< "$hud_text"; then move_key=w
+    elif grep -qE "(go|move)[[:space:]]*back" <<< "$hud_text"; then move_key=s
+    fi
+
+    if [[ -n "$move_key" ]]; then
+      xdotool keydown --clearmodifiers "$move_key"
+      # Keep movement active long enough for a slow software-rendered frame
+      # to read it before the next OCR check.
+      sleep .12
+      if (( dash_used == 0 )); then
+        xdotool keydown Shift_L
+        sleep .25
+        xdotool keyup Shift_L
+        dash_used=1
+      else
+        sleep .58
+      fi
+      xdotool keyup "$move_key"
+      # Try a buffered clear at the end of each guided approach. The HUD still
+      # decides whether the player actually reached the shuttle.
+      xdotool keydown --clearmodifiers q
+      sleep .16
+      xdotool keyup q
+    else
+      sleep .35
+    fi
+    sleep .05
+  done
+  if (( contact_window_found == 0 )); then
+    import -window "$window" "$capture_dir/contact-window-not-reached.png"
+    printf "The scripted movement did not enter the contact window.\n" > "$capture_dir/contact-window-result.txt"
+  fi
+
   shot_key_index=0
   for key in q e r q e r; do
     shot_key_index=$((shot_key_index + 1))
     xdotool key "$key"
     sleep .1
-    import -window root "$capture_dir/shot-buffered-$shot_key_index.png"
+    import -window "$window" "$capture_dir/shot-buffered-$shot_key_index.png"
     if (( shot_key_index == 1 )); then
       sleep 2
-      import -window root "$capture_dir/return-guidance-after-buffer.png"
+      import -window "$window" "$capture_dir/return-guidance-after-buffer.png"
     elif (( shot_key_index == 5 )); then
       sleep 1
-      import -window root "$capture_dir/shot-buffer-expired.png"
+      import -window "$window" "$capture_dir/shot-buffer-expired.png"
     else
       sleep .28
     fi
@@ -122,23 +181,23 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
   ffmpeg -y -loglevel error -i "$capture_dir/racket-swing.mp4" \
     -vf fps=4,scale=480:-2,tile=4x4 -frames:v 1 "$capture_dir/racket-swing-sheet.png"
   sleep 1
-  import -window root "$capture_dir/rally-early.png"
+  import -window "$window" "$capture_dir/rally-early.png"
   sleep 3
-  import -window root "$capture_dir/rally-middle.png"
+  import -window "$window" "$capture_dir/rally-middle.png"
   sleep 4
-  import -window root "$capture_dir/rally-late.png"
+  import -window "$window" "$capture_dir/rally-late.png"
   if [[ "${CAPTURE_EXTENDED_RALLY:-0}" == 1 ]]; then
     # The software renderer advances the match slowly on shared runners.
     sleep 45
     sleep 45
-    import -window root "$capture_dir/rally-extended.png"
+    import -window "$window" "$capture_dir/rally-extended.png"
   fi
 
   # Optionally record the sequence as well as stills. Software rendering does
   # not represent Windows frame pacing, but the clip helps inspect poses.
   clip_pid=""
   if [[ "${CAPTURE_MOTION_CLIP:-0}" == 1 ]]; then
-    ffmpeg -y -loglevel warning -f x11grab -framerate 12 -video_size 1920x1080 \
+    ffmpeg -y -loglevel warning -f x11grab -framerate 12 -video_size 1280x720 \
       -i "$DISPLAY" -t 10 -vf scale=960:-2 -c:v libx264 -preset ultrafast \
       -pix_fmt yuv420p "$capture_dir/movement.mp4" > "$capture_dir/ffmpeg.log" 2>&1 &
     clip_pid=$!
@@ -148,17 +207,17 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
   # Capture frames after movement inputs; timing on software rendering varies.
   xdotool keydown d
   sleep 1
-  import -window root "$capture_dir/after-move-input.png"
+  import -window "$window" "$capture_dir/after-move-input.png"
   xdotool keyup d
   xdotool keydown space
   sleep .55
-  import -window root "$capture_dir/after-jump-input.png"
+  import -window "$window" "$capture_dir/after-jump-input.png"
   xdotool keyup space
   sleep 1
   xdotool keydown d
   xdotool keydown Shift_L
   sleep .55
-  import -window root "$capture_dir/after-dash-input.png"
+  import -window "$window" "$capture_dir/after-dash-input.png"
   xdotool keyup Shift_L
   xdotool keyup d
   sleep 1
@@ -166,10 +225,12 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
 
   # Return to the title, select the overview camera and capture that composition.
   # Spacing key presses gives the software-rendered player time to handle each one.
+  xdotool windowsize "$window" 1920 1080
+  sleep 2
   for key in Escape m Down Right Return Down Down Return Escape Return; do
     xdotool key --clearmodifiers "$key"
     sleep 1
   done
   sleep 6
-  import -window root "$capture_dir/overview.png"
+  import -window "$window" "$capture_dir/overview.png"
 '
