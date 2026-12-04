@@ -2295,8 +2295,8 @@ namespace FrutigerBadminton
             GUI.color = RallyGuidanceColor();
             GUI.Label(new Rect(28f, 46f, 236f, 20f), RallyGuidance(true), hintStyle);
             DrawShotControlRow(28f, 68f, 236f,
-                controllerConnected ? "LB clear" : "Q clear", ShotStyle.Clear,
-                controllerConnected ? "X drop" : "E drop", ShotStyle.Drop);
+                controllerConnected ? "LB clear" : "Q/LMB clear", ShotStyle.Clear,
+                controllerConnected ? "X drop" : "E/RMB drop", ShotStyle.Drop);
             DrawShotControlRow(28f, 88f, 236f,
                 controllerConnected ? "B drive" : "F drive", ShotStyle.Drive,
                 controllerConnected ? "Y smash" : "R smash", ShotStyle.Smash);
