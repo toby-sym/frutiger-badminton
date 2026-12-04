@@ -408,7 +408,13 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
   sleep 4
   import -window "$window" "$capture_dir/rally-late.png"
   if [[ "${CAPTURE_EXTENDED_RALLY:-0}" == 1 ]]; then
-    # Sample the brief smash HUD cues throughout the longer software-rendered rally.
+    # Record the extended rally continuously so short warning cues can be inspected
+    # between the slower OCR-guided samples.
+    ffmpeg -y -loglevel warning -f x11grab -framerate 12 -video_size 1280x720 \
+      -i "$DISPLAY" -t 120 -vf scale=960:-2 -c:v libx264 -preset ultrafast -crf 29 \
+      -pix_fmt yuv420p "$capture_dir/extended-rally-live.mp4" \
+      > "$capture_dir/extended-rally-live-ffmpeg.log" 2>&1 &
+    extended_video_pid=$!
     extended_attempt=0
     extended_dash_used="$dash_used"
     extended_last_buffer_attempt=0
@@ -530,6 +536,10 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
       xdotool keyup "$active_move_key"
       active_move_key=""
     fi
+    if kill -0 "$extended_video_pid" 2>/dev/null; then
+      kill -INT "$extended_video_pid" 2>/dev/null || true
+    fi
+    wait "$extended_video_pid" || true
     if (( smash_warning_found == 0 )); then
       printf "No incoming smash warning was observed in %s guided checks or %s extended-rally samples.\n" \
         "$attempt" "$extended_attempt" > "$capture_dir/incoming-smash-warning-result.txt"
