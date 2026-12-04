@@ -21,6 +21,9 @@ namespace FrutigerBadminton
         const float RelaxedShotInputBufferDuration = .7f;
         const float RelaxedHitReachBonus = .35f;
         const float MusicCrossfadeDuration = 60f / 112f * 8f;
+        const float MenuStickDeadzone = .62f;
+        const float MenuRepeatDelay = .34f;
+        const float MenuRepeatInterval = .12f;
         const float DefaultMusicVolume = .32f;
         const float DefaultSfxVolume = .9f;
         const string MusicVolumePreference = "Frutiger.MusicVolume";
@@ -154,6 +157,7 @@ namespace FrutigerBadminton
         int upgradeInputFrame = -1;
         int upgradeOpenedFrame = -1;
         int runEndOpenedFrame = -1;
+        int matchEndInputFrame = -1;
         ShotStyle flightShotStyle;
         ShotStyle bufferedShotStyle;
         bool playerMustReturn;
@@ -180,6 +184,10 @@ namespace FrutigerBadminton
         int pointsToWin = 21;
         TitleMenuPage titleMenuPage;
         int titleMenuSelection;
+        int pauseMenuSelection;
+        int matchEndSelection;
+        MenuDirection heldMenuDirection;
+        float nextMenuRepeatTime;
         string message = "Move under the shuttle and choose your shot.";
 
         bool IsSingles => matchMode == MatchMode.Singles;
@@ -394,17 +402,68 @@ namespace FrutigerBadminton
             BeginServe();
         }
 
+        bool ReadMenuNavigation(Gamepad gamepad, out bool up, out bool down, out bool left, out bool right)
+        {
+            up = Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.W);
+            down = Input.GetKeyDown(KeyCode.DownArrow) || Input.GetKeyDown(KeyCode.S);
+            left = Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.A);
+            right = Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.D);
+            bool keyboardPressed = up || down || left || right;
+
+            MenuDirection controllerDirection = MenuDirection.None;
+            if (gamepad != null)
+            {
+                Vector2 dpad = gamepad.dpad.ReadValue();
+                Vector2 stick = gamepad.leftStick.ReadValue();
+                Vector2 axis = dpad.sqrMagnitude >= .5f ? dpad : stick;
+                if (axis.sqrMagnitude >= MenuStickDeadzone * MenuStickDeadzone)
+                {
+                    if (Mathf.Abs(axis.x) > Mathf.Abs(axis.y) + .14f)
+                        controllerDirection = axis.x < 0f ? MenuDirection.Left : MenuDirection.Right;
+                    else
+                        controllerDirection = axis.y < 0f ? MenuDirection.Down : MenuDirection.Up;
+                }
+            }
+
+            if (keyboardPressed)
+            {
+                heldMenuDirection = controllerDirection;
+                nextMenuRepeatTime = Time.unscaledTime + MenuRepeatDelay;
+                return true;
+            }
+
+            if (controllerDirection == MenuDirection.None)
+            {
+                heldMenuDirection = MenuDirection.None;
+                nextMenuRepeatTime = 0f;
+                return false;
+            }
+
+            bool navigate = controllerDirection != heldMenuDirection || Time.unscaledTime >= nextMenuRepeatTime;
+            if (controllerDirection != heldMenuDirection)
+            {
+                heldMenuDirection = controllerDirection;
+                nextMenuRepeatTime = Time.unscaledTime + MenuRepeatDelay;
+            }
+            else if (navigate)
+            {
+                nextMenuRepeatTime = Time.unscaledTime + MenuRepeatInterval;
+            }
+
+            if (navigate)
+            {
+                up = controllerDirection == MenuDirection.Up;
+                down = controllerDirection == MenuDirection.Down;
+                left = controllerDirection == MenuDirection.Left;
+                right = controllerDirection == MenuDirection.Right;
+            }
+            return navigate;
+        }
+
         void HandleTitleMenuInput()
         {
             Gamepad gamepad = Gamepad.current;
-            bool up = Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.W)
-                || (gamepad != null && (gamepad.dpad.up.wasPressedThisFrame || gamepad.leftStick.up.wasPressedThisFrame));
-            bool down = Input.GetKeyDown(KeyCode.DownArrow) || Input.GetKeyDown(KeyCode.S)
-                || (gamepad != null && (gamepad.dpad.down.wasPressedThisFrame || gamepad.leftStick.down.wasPressedThisFrame));
-            bool left = Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.A)
-                || (gamepad != null && (gamepad.dpad.left.wasPressedThisFrame || gamepad.leftStick.left.wasPressedThisFrame));
-            bool right = Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.D)
-                || (gamepad != null && (gamepad.dpad.right.wasPressedThisFrame || gamepad.leftStick.right.wasPressedThisFrame));
+            ReadMenuNavigation(gamepad, out bool up, out bool down, out bool left, out bool right);
             bool confirm = Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)
                 || (gamepad != null && (gamepad.buttonSouth.wasPressedThisFrame || gamepad.startButton.wasPressedThisFrame));
             bool back = Input.GetKeyDown(KeyCode.Escape)
@@ -431,6 +490,8 @@ namespace FrutigerBadminton
 
             if (up) titleMenuSelection = (titleMenuSelection + 4) % 5;
             else if (down) titleMenuSelection = (titleMenuSelection + 1) % 5;
+            if (right && (titleMenuSelection == 1 || titleMenuSelection == 3)) titleMenuSelection++;
+            else if (left && (titleMenuSelection == 2 || titleMenuSelection == 4)) titleMenuSelection--;
             if (confirm) ActivateTitleMenuOption(titleMenuSelection);
         }
 
@@ -511,6 +572,14 @@ namespace FrutigerBadminton
 
         void ToggleMatchOption(int option)
         {
+            if (option == 0)
+            {
+                matchMode = IsSingles ? MatchMode.Doubles : MatchMode.Singles;
+                ApplyRosterVisibility();
+                PlayerPrefs.SetInt("Frutiger.MatchMode", (int)matchMode);
+                PlayerPrefs.Save();
+                return;
+            }
             AdjustMatchOption(option, 1);
         }
 
@@ -519,7 +588,7 @@ namespace FrutigerBadminton
             int step = direction < 0 ? -1 : 1;
             if (option == 0)
             {
-                matchMode = IsSingles ? MatchMode.Doubles : MatchMode.Singles;
+                matchMode = step < 0 ? MatchMode.Singles : MatchMode.Doubles;
                 ApplyRosterVisibility();
                 PlayerPrefs.SetInt("Frutiger.MatchMode", (int)matchMode);
             }
@@ -1589,7 +1658,9 @@ namespace FrutigerBadminton
             {
                 matchComplete = true;
                 matchWon = won;
+                matchEndSelection = 0;
                 runEndOpenedFrame = Time.frameCount;
+                matchEndInputFrame = runEndOpenedFrame;
                 return;
             }
         }
@@ -1617,6 +1688,8 @@ namespace FrutigerBadminton
             System.Array.Clear(upgradeLevels, 0, upgradeLevels.Length);
             matchComplete = false;
             matchWon = false;
+            matchEndSelection = 0;
+            matchEndInputFrame = -1;
             playerServesNext = true;
             playerServeReady = false;
             cameraShakeRemaining = 0f;
@@ -1682,6 +1755,7 @@ namespace FrutigerBadminton
         void SetPaused(bool paused)
         {
             isPaused = paused;
+            if (paused) pauseMenuSelection = 0;
             Time.timeScale = paused ? 0f : 1f;
             if (rallyAudio)
             {
@@ -1693,21 +1767,27 @@ namespace FrutigerBadminton
         void HandlePauseMenuInput()
         {
             Gamepad gamepad = Gamepad.current;
-            if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)
-                || (gamepad != null && gamepad.buttonSouth.wasPressedThisFrame))
+            ReadMenuNavigation(gamepad, out bool up, out bool down, out bool left, out bool right);
+            if (up) pauseMenuSelection = (pauseMenuSelection + 2) % 3;
+            else if (down) pauseMenuSelection = (pauseMenuSelection + 1) % 3;
+
+            bool confirm = Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)
+                || (gamepad != null && gamepad.buttonSouth.wasPressedThisFrame);
+            bool back = Input.GetKeyDown(KeyCode.Escape)
+                || (gamepad != null && gamepad.buttonEast.wasPressedThisFrame);
+            if (back)
             {
                 SetPaused(false);
+                return;
             }
-            else if (Input.GetKeyDown(KeyCode.R)
-                || (gamepad != null && gamepad.buttonWest.wasPressedThisFrame))
-            {
-                StartNewMatch();
-            }
-            else if (Input.GetKeyDown(KeyCode.M)
-                || (gamepad != null && gamepad.buttonEast.wasPressedThisFrame))
-            {
-                ReturnToTitle();
-            }
+            if (confirm) ActivatePauseMenuOption(pauseMenuSelection);
+        }
+
+        void ActivatePauseMenuOption(int option)
+        {
+            if (option == 0) SetPaused(false);
+            else if (option == 1) StartNewMatch();
+            else ReturnToTitle();
         }
 
         void BeginUpgradeDraft()
@@ -1748,10 +1828,7 @@ namespace FrutigerBadminton
             }
 
             Gamepad gamepad = Gamepad.current;
-            bool left = Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.A)
-                || (gamepad != null && (gamepad.dpad.left.wasPressedThisFrame || gamepad.leftStick.left.wasPressedThisFrame));
-            bool right = Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.D)
-                || (gamepad != null && (gamepad.dpad.right.wasPressedThisFrame || gamepad.leftStick.right.wasPressedThisFrame));
+            ReadMenuNavigation(gamepad, out bool up, out bool down, out bool left, out bool right);
             bool confirm = Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)
                 || (gamepad != null && gamepad.buttonSouth.wasPressedThisFrame);
             if (left) selectedUpgrade = (selectedUpgrade + upgradeOfferCount - 1) % upgradeOfferCount;
@@ -2823,6 +2900,15 @@ namespace FrutigerBadminton
             else SetSfxVolume(value);
         }
 
+        bool DrawSelectedMenuButton(Rect rect, string label, bool selected)
+        {
+            Color previousBackground = GUI.backgroundColor;
+            GUI.backgroundColor = selected ? new Color(.28f, .88f, .8f) : new Color(.1f, .33f, .4f);
+            bool clicked = GUI.Button(rect, label, upgradeButtonStyle);
+            GUI.backgroundColor = previousBackground;
+            return clicked;
+        }
+
         void DrawPauseMenu(bool controllerConnected)
         {
             float panelWidth = Mathf.Min(480f, Screen.width - 32f);
@@ -2851,32 +2937,52 @@ namespace FrutigerBadminton
                 "CLEAR HIGH  ·  DROP SHORT  ·  DRIVE FLAT  ·  SMASH IN AIR", hintStyle);
             GUI.Label(new Rect(left + 24f, top + 228f, panelWidth - 48f, 20f),
                 "Tap a shot early to buffer it while you move.", hintStyle);
-            if (GUI.Button(new Rect(left + 95f, top + 270f, panelWidth - 190f, 42f), "RESUME RALLY", upgradeButtonStyle))
-                SetPaused(false);
-            if (GUI.Button(new Rect(left + 95f, top + 322f, panelWidth - 190f, 42f), "RESTART MATCH", upgradeButtonStyle))
-                StartNewMatch();
-            if (GUI.Button(new Rect(left + 95f, top + 374f, panelWidth - 190f, 42f), "TITLE MENU", upgradeButtonStyle))
-                ReturnToTitle();
+            if (DrawSelectedMenuButton(new Rect(left + 95f, top + 270f, panelWidth - 190f, 42f), "RESUME RALLY", pauseMenuSelection == 0))
+            {
+                pauseMenuSelection = 0;
+                ActivatePauseMenuOption(0);
+            }
+            if (DrawSelectedMenuButton(new Rect(left + 95f, top + 322f, panelWidth - 190f, 42f), "RESTART MATCH", pauseMenuSelection == 1))
+            {
+                pauseMenuSelection = 1;
+                ActivatePauseMenuOption(1);
+            }
+            if (DrawSelectedMenuButton(new Rect(left + 95f, top + 374f, panelWidth - 190f, 42f), "TITLE MENU", pauseMenuSelection == 2))
+            {
+                pauseMenuSelection = 2;
+                ActivatePauseMenuOption(2);
+            }
             string inputHint = controllerConnected
-                ? "PAUSED · START / A resume  ·  X restart  ·  B menu"
-                : "PAUSED · ESC / ENTER resume  ·  R restart  ·  M menu";
+                ? "STICK / D-PAD CHOOSE  ·  A SELECT  ·  B BACK"
+                : "ARROWS / WASD CHOOSE  ·  ENTER SELECT  ·  ESC BACK";
             GUI.Label(new Rect(left + 24f, top + 420f, panelWidth - 48f, 24f), inputHint, hintStyle);
         }
 
         void DrawMatchEnd(bool controllerConnected)
         {
-            Gamepad gamepad = Gamepad.current;
-            if (Time.frameCount > runEndOpenedFrame && (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)
-                || (gamepad != null && gamepad.buttonSouth.wasPressedThisFrame)))
+            if (Time.frameCount > runEndOpenedFrame && matchEndInputFrame != Time.frameCount)
             {
-                StartNewMatch();
-                return;
-            }
-            if (Time.frameCount > runEndOpenedFrame && (Input.GetKeyDown(KeyCode.M)
-                || (gamepad != null && gamepad.buttonEast.wasPressedThisFrame)))
-            {
-                ReturnToTitle();
-                return;
+                matchEndInputFrame = Time.frameCount;
+                Gamepad gamepad = Gamepad.current;
+                ReadMenuNavigation(gamepad, out bool up, out bool down, out bool navLeft, out bool navRight);
+                if (navLeft) matchEndSelection = 0;
+                else if (navRight) matchEndSelection = 1;
+
+                bool confirm = Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)
+                    || (gamepad != null && gamepad.buttonSouth.wasPressedThisFrame);
+                bool back = Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.M)
+                    || (gamepad != null && gamepad.buttonEast.wasPressedThisFrame);
+                if (back)
+                {
+                    ReturnToTitle();
+                    return;
+                }
+                if (confirm)
+                {
+                    if (matchEndSelection == 0) StartNewMatch();
+                    else ReturnToTitle();
+                    return;
+                }
             }
 
             float panelWidth = Mathf.Min(540f, Screen.width - 32f);
@@ -2919,13 +3025,19 @@ namespace FrutigerBadminton
             bool wasEnabled = GUI.enabled;
             GUI.enabled = wasEnabled && Time.frameCount > runEndOpenedFrame;
             float buttonWidth = (panelWidth - 60f) * .5f;
-            if (GUI.Button(new Rect(left + 24f, top + 348f, buttonWidth, 42f), "NEW MATCH", upgradeButtonStyle))
+            if (DrawSelectedMenuButton(new Rect(left + 24f, top + 348f, buttonWidth, 42f), "NEW MATCH", matchEndSelection == 0))
+            {
+                matchEndSelection = 0;
                 StartNewMatch();
-            if (GUI.Button(new Rect(left + 36f + buttonWidth, top + 348f, buttonWidth, 42f), "TITLE MENU", upgradeButtonStyle))
+            }
+            if (DrawSelectedMenuButton(new Rect(left + 36f + buttonWidth, top + 348f, buttonWidth, 42f), "TITLE MENU", matchEndSelection == 1))
+            {
+                matchEndSelection = 1;
                 ReturnToTitle();
+            }
             GUI.enabled = wasEnabled;
             GUI.Label(new Rect(left + 24f, top + 394f, panelWidth - 48f, 22f),
-                controllerConnected ? "A new match  ·  B title menu" : "Enter new match  ·  M title menu", hintStyle);
+                controllerConnected ? "LEFT / RIGHT TO CHOOSE  ·  A SELECT  ·  B TITLE MENU" : "ARROWS TO CHOOSE  ·  ENTER SELECT  ·  ESC / M TITLE MENU", hintStyle);
         }
 
         string RunUpgradeSummary()
@@ -3006,6 +3118,7 @@ namespace FrutigerBadminton
         }
 
         enum TitleMenuPage { Home, MatchSetup, Controls, Settings }
+        enum MenuDirection { None, Up, Down, Left, Right }
         enum MatchMode { Singles, Doubles }
         enum MatchDifficulty { Relaxed, Club, Elite }
         enum SoloUpgrade { AeroLaces, ExtendedSweetSpot, PartnerDrills, TurboDash, ShuttleSense, PrismStrings }
