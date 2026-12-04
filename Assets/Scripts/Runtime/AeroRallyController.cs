@@ -313,7 +313,8 @@ namespace FrutigerBadminton
             }
             if (isPaused)
             {
-                HandlePauseMenuInput();
+                // Do not route the key/button that opened the pause menu through its controls too.
+                if (!pausePressed) HandlePauseMenuInput();
                 return;
             }
             if (upgradeDraftActive || matchComplete) return;
