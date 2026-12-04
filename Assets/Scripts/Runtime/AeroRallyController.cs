@@ -2519,7 +2519,7 @@ namespace FrutigerBadminton
                     move,
                     jump + "      " + dash,
                     "MOVE TO OPEN LANES  ·  SHOTS AUTO-PLACE",
-                    "RING WARMS AT REACH  ·  TAP SHOT TO BUFFER",
+                    "RING WARMS AT REACH  ·  GOLD = SMASH  ·  TAP TO BUFFER",
                     clear + "  ·  HIGH + DEEP",
                     drop + "  ·  SOFT + SHORT",
                     drive + "  ·  FAST + FLAT",
