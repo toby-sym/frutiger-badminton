@@ -2917,8 +2917,19 @@ namespace FrutigerBadminton
 
         bool DrawSelectedMenuButton(Rect rect, string label, bool selected)
         {
+            bool hovered = rect.Contains(Event.current.mousePosition);
+            bool focused = selected || hovered;
+            float pulse = .5f + .5f * Mathf.Sin(Time.unscaledTime * 3.6f);
+            if (Event.current.type == EventType.Repaint && focused)
+            {
+                GUI.color = new Color(.32f, .97f, .91f, selected ? .18f + pulse * .12f : .1f);
+                GUI.DrawTexture(new Rect(rect.x - 3f, rect.y - 3f, rect.width + 6f, rect.height + 6f), Texture2D.whiteTexture);
+                GUI.color = Color.white;
+            }
             Color previousBackground = GUI.backgroundColor;
-            GUI.backgroundColor = selected ? new Color(.28f, .88f, .8f) : new Color(.1f, .33f, .4f);
+            GUI.backgroundColor = selected
+                ? Color.Lerp(new Color(.2f, .68f, .65f), new Color(.38f, .98f, .89f), pulse * .42f)
+                : hovered ? new Color(.16f, .48f, .53f) : new Color(.1f, .33f, .4f);
             bool clicked = GUI.Button(rect, label, upgradeButtonStyle);
             GUI.backgroundColor = previousBackground;
             return clicked;
