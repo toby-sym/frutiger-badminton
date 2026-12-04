@@ -18,6 +18,7 @@ namespace FrutigerBadminton
         const int MaxUpgradeLevel = 5;
         const float CameraShakeDuration = .18f;
         const float ShotInputBufferDuration = .45f;
+        const float RelaxedHitReachBonus = .35f;
         const float DefaultMusicVolume = .32f;
         const float DefaultSfxVolume = .9f;
         const string MusicVolumePreference = "Frutiger.MusicVolume";
@@ -186,6 +187,8 @@ namespace FrutigerBadminton
             : matchDifficulty == MatchDifficulty.Elite ? 5.3f : 4.35f;
         float RivalReturnReach => matchDifficulty == MatchDifficulty.Relaxed ? .88f
             : matchDifficulty == MatchDifficulty.Elite ? 1.3f : 1.05f;
+        float PlayerShotReach => 1.7f + upgradeLevels[(int)SoloUpgrade.ExtendedSweetSpot] * .16f
+            + jumpHeight * .5f + (matchDifficulty == MatchDifficulty.Relaxed ? RelaxedHitReachBonus : 0f);
 
         void Awake()
         {
@@ -916,7 +919,7 @@ namespace FrutigerBadminton
             float playerDistance = HorizontalDistance(player.position, flightTarget);
             float firstPartnerDistance = HorizontalDistance(partner.position, flightTarget);
             float secondPartnerDistance = HorizontalDistance(partnerTwo.position, flightTarget);
-            float playerReach = 1.7f + upgradeLevels[(int)SoloUpgrade.ExtendedSweetSpot] * .16f + jumpHeight * .5f;
+            float playerReach = PlayerShotReach;
             // A shot landing at the controlled player belongs to them; partners
             // cover it again if the player moves away from the landing spot.
             if (playerDistance <= playerReach * .75f)
@@ -1151,8 +1154,7 @@ namespace FrutigerBadminton
         bool CanPlayerReachShuttle()
         {
             if (!shuttle || shuttle.position.z >= -.15f) return false;
-            float reach = 1.7f + upgradeLevels[(int)SoloUpgrade.ExtendedSweetSpot] * .16f + jumpHeight * .5f;
-            return HorizontalDistance(player.position, shuttle.position) <= reach
+            return HorizontalDistance(player.position, shuttle.position) <= PlayerShotReach
                 && shuttle.position.y <= GroundY + 2.9f + jumpHeight;
         }
 
@@ -2448,8 +2450,10 @@ namespace FrutigerBadminton
                     GUI.Label(new Rect(mainPanel.x + 40f, top + 277f + i * 26f, mainWidth - 80f, 25f), controls[i], labelStyle);
                 }
                 GUI.color = new Color(.69f, .92f, .95f);
-                GUI.Label(new Rect(mainPanel.x + 40f, top + 484f, mainWidth - 80f, 20f),
-                    "AI STARTS " + matchDifficulty.ToString().ToUpperInvariant() + "  ·  CHANGE IN MATCH SETUP", hintStyle);
+                string difficultyHint = matchDifficulty == MatchDifficulty.Relaxed
+                    ? "RELAXED AI  ·  WIDER HIT ZONE  ·  CHANGE IN MATCH SETUP"
+                    : "AI STARTS " + matchDifficulty.ToString().ToUpperInvariant() + "  ·  CHANGE IN MATCH SETUP";
+                GUI.Label(new Rect(mainPanel.x + 40f, top + 484f, mainWidth - 80f, 20f), difficultyHint, hintStyle);
                 if (DrawTitleButton(new Rect(mainPanel.x + 36f, top + 504f, mainWidth - 72f, 50f), "BACK TO MENU", true))
                 {
                     titleMenuPage = TitleMenuPage.Home;
