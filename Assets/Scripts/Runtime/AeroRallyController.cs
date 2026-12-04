@@ -14,7 +14,7 @@ namespace FrutigerBadminton
         const float CourtHalfLength = 6.7f;
         const float NetHeight = 1.56f;
         const float Gravity = 9.81f;
-        const float ServeExtraArcHeight = .4f;
+        const float ServeExtraArcHeight = .55f;
         const int UpgradeScoreInterval = 3;
         const int MaxUpgradeLevel = 5;
         const float CameraShakeDuration = .18f;
