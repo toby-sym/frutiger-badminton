@@ -2113,11 +2113,15 @@ namespace FrutigerBadminton
                 GUI.Label(new Rect(28f, 116f, 66f, 22f), "MOVE+", hintStyle);
                 GUI.Label(new Rect(104f, 116f, 220f, 22f), controllerConnected ? "A jump   ·   RB dash" : "Space jump   ·   Shift dash", hintStyle);
                 GUI.Label(new Rect(28f, 138f, 66f, 22f), "SHOTS", hintStyle);
-                GUI.Label(new Rect(104f, 138f, 220f, 20f), controllerConnected ? "LB clear  ·  X drop" : "Q/LMB clear  ·  E/RMB drop", hintStyle);
-                GUI.Label(new Rect(104f, 156f, 220f, 20f), controllerConnected ? "B drive  ·  Y smash" : "F drive  ·  R smash", hintStyle);
+                DrawShotControlRow(104f, 138f, 220f,
+                    controllerConnected ? "LB clear" : "Q/LMB clear", ShotStyle.Clear,
+                    controllerConnected ? "X drop" : "E/RMB drop", ShotStyle.Drop);
+                DrawShotControlRow(104f, 156f, 220f,
+                    controllerConnected ? "B drive" : "F drive", ShotStyle.Drive,
+                    controllerConnected ? "Y smash" : "R smash", ShotStyle.Smash);
                 GUI.Label(new Rect(104f, 174f, 220f, 18f), "High + deep  ·  Soft + short", hintStyle);
                 GUI.Label(new Rect(104f, 192f, 220f, 18f), "Fast + flat  ·  Jump first", hintStyle);
-                GUI.color = shotInputBuffered ? new Color(1f, .86f, .49f) : new Color(.78f, .95f, .97f);
+                GUI.color = RallyGuidanceColor();
                 GUI.Label(new Rect(28f, 214f, 298f, 22f), RallyGuidance(false), labelStyle);
                 GUI.color = new Color(.64f, .84f, .88f);
                 GUI.Label(new Rect(28f, 238f, 298f, 18f), "FIRST TO " + pointsToWin + "  ·  WIN BY 2", hintStyle);
@@ -2214,6 +2218,29 @@ namespace FrutigerBadminton
             return compact ? returnMovement + " · RETURN" : returnMovement + " · Reach the ring";
         }
 
+        Color RallyGuidanceColor()
+        {
+            if (shotInputBuffered) return Color.Lerp(ShotTint(bufferedShotStyle), Color.white, .12f);
+            if (flightActive && playerMustReturn && CanPlayerReachShuttle()) return new Color(1f, .62f, .57f);
+            return new Color(.78f, .95f, .97f);
+        }
+
+        void DrawShotControlRow(float x, float y, float width,
+            string firstLabel, ShotStyle firstStyle, string secondLabel, ShotStyle secondStyle)
+        {
+            float columnWidth = width * .5f;
+            DrawShotControl(new Rect(x, y, columnWidth, 20f), firstLabel, firstStyle);
+            DrawShotControl(new Rect(x + columnWidth, y, columnWidth, 20f), secondLabel, secondStyle);
+        }
+
+        void DrawShotControl(Rect rect, string label, ShotStyle style)
+        {
+            GUI.color = ShotTint(style);
+            GUI.DrawTexture(new Rect(rect.x, rect.y + 7f, 6f, 6f), Texture2D.whiteTexture);
+            GUI.Label(new Rect(rect.x + 11f, rect.y, rect.width - 11f, rect.height), label, hintStyle);
+            GUI.color = Color.white;
+        }
+
         string BufferedReturnDirection()
         {
             Vector3 toLanding = flightTarget - player.position;
@@ -2265,11 +2292,14 @@ namespace FrutigerBadminton
             DrawGlassPanel(CompactControlsPanelRect, new Color(.035f, .19f, .25f, .94f), new Color(.01f, .065f, .12f, .95f));
             GUI.color = new Color(.49f, 1f, .94f);
             GUI.Label(new Rect(28f, 22f, 236f, 24f), "FRUTIGER BADMINTON", labelStyle);
-            GUI.color = shotInputBuffered ? new Color(1f, .86f, .49f) : new Color(.78f, .95f, .97f);
+            GUI.color = RallyGuidanceColor();
             GUI.Label(new Rect(28f, 46f, 236f, 20f), RallyGuidance(true), hintStyle);
-            GUI.color = new Color(.68f, .89f, .93f);
-            GUI.Label(new Rect(28f, 68f, 236f, 20f), controllerConnected ? "LB clear · X drop" : "Q clear · E drop", hintStyle);
-            GUI.Label(new Rect(28f, 88f, 236f, 20f), controllerConnected ? "B drive · Y smash" : "F drive · R smash", hintStyle);
+            DrawShotControlRow(28f, 68f, 236f,
+                controllerConnected ? "LB clear" : "Q clear", ShotStyle.Clear,
+                controllerConnected ? "X drop" : "E drop", ShotStyle.Drop);
+            DrawShotControlRow(28f, 88f, 236f,
+                controllerConnected ? "B drive" : "F drive", ShotStyle.Drive,
+                controllerConnected ? "Y smash" : "R smash", ShotStyle.Smash);
             GUI.color = new Color(.78f, .95f, .97f);
             float dashDuration = Mathf.Max(.55f, 1.05f - upgradeLevels[(int)SoloUpgrade.TurboDash] * .1f);
             float dashReady = 1f - Mathf.Clamp01(dashCooldown / dashDuration);
@@ -2406,7 +2436,7 @@ namespace FrutigerBadminton
                 };
                 for (int i = 0; i < controls.Length; i++)
                 {
-                    GUI.color = new Color(.66f, .91f, .94f);
+                    GUI.color = i >= 4 ? ShotTint((ShotStyle)(i - 4)) : new Color(.66f, .91f, .94f);
                     GUI.Label(new Rect(mainPanel.x + 40f, top + 277f + i * 26f, mainWidth - 80f, 25f), controls[i], labelStyle);
                 }
                 if (DrawTitleButton(new Rect(mainPanel.x + 36f, top + 504f, mainWidth - 72f, 50f), "BACK TO MENU", true))
