@@ -167,6 +167,8 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
   # is likely to appear during the extended scan.
   xdotool key Left
   sleep .6
+  xdotool key Return
+  sleep .6
   for key in Down Down Left Left Down Return; do
     xdotool key --clearmodifiers "$key"
     sleep .6
