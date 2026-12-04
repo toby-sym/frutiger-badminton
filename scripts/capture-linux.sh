@@ -34,6 +34,17 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
     echo "The capture player did not open a visible window."
     exit 1
   fi
+  resize_game_window() {
+    local width="$1" height="$2"
+    local latest_window
+    latest_window="$(xdotool search --onlyvisible --pid "$player_pid" 2>/dev/null | tail -n 1 || true)"
+    if [[ -z "$latest_window" ]]; then
+      echo "The capture player no longer has a visible window."
+      exit 1
+    fi
+    window="$latest_window"
+    xdotool windowsize "$window" "$width" "$height"
+  }
   sleep 12
   import -window root "$capture_dir/title.png"
   xdotool windowfocus "$window"
@@ -41,13 +52,13 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
   xdotool key --clearmodifiers Right
   sleep .5
   import -window root "$capture_dir/title-home-right-1920x1080.png"
-  xdotool windowsize "$window" 1280 720
+  resize_game_window 1280 720
   sleep 1
   import -window "$window" "$capture_dir/title-home-right-1280x720.png"
   xdotool key --clearmodifiers Left
   sleep .5
   import -window "$window" "$capture_dir/title-home-left-1280x720.png"
-  xdotool windowsize "$window" 1920 1080
+  resize_game_window 1920 1080
   sleep 1
   import -window root "$capture_dir/title-home-left-1920x1080.png"
   # Open Match Setup from its selected home button.
@@ -57,10 +68,10 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
   xdotool key --clearmodifiers Right
   sleep 1
   import -window root "$capture_dir/match-setup-doubles.png"
-  xdotool windowsize "$window" 1280 720
+  resize_game_window 1280 720
   sleep 2
   import -window "$window" "$capture_dir/match-setup-doubles-1280x720.png"
-  xdotool windowsize "$window" 1920 1080
+  resize_game_window 1920 1080
   sleep 2
   for key in Down Down Left; do
     xdotool key --clearmodifiers "$key"
@@ -78,10 +89,10 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
   done
   sleep 1
   import -window root "$capture_dir/match-setup-quick11.png"
-  xdotool windowsize "$window" 1280 720
+  resize_game_window 1280 720
   sleep 2
   import -window "$window" "$capture_dir/match-setup-quick11-1280x720.png"
-  xdotool windowsize "$window" 1920 1080
+  resize_game_window 1920 1080
   sleep 2
   # Capture text and pace pips for each difficulty at 1080p and 720p.
   xdotool key Up
@@ -89,13 +100,13 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
   for level in relaxed club elite; do
     sleep .5
     import -window root "$capture_dir/match-setup-${level}-11-1920x1080.png"
-    xdotool windowsize "$window" 1280 720
+    resize_game_window 1280 720
     sleep 1
     import -window "$window" "$capture_dir/match-setup-${level}-11-1280x720.png"
     if [[ "$level" == elite ]]; then
       cp "$capture_dir/match-setup-elite-11-1920x1080.png" "$capture_dir/match-setup-elite-11.png"
     fi
-    xdotool windowsize "$window" 1920 1080
+    resize_game_window 1920 1080
     sleep .5
     if [[ "$level" != elite ]]; then xdotool key Right; fi
   done
@@ -107,10 +118,10 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
   xdotool key Right
   sleep 1
   import -window root "$capture_dir/match-setup-elite-21.png"
-  xdotool windowsize "$window" 1280 720
+  resize_game_window 1280 720
   sleep 1
   import -window "$window" "$capture_dir/match-setup-elite-21-1280x720.png"
-  xdotool windowsize "$window" 1920 1080
+  resize_game_window 1920 1080
   sleep 1
   xdotool key Escape
   sleep 1
@@ -122,10 +133,10 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
   done
   sleep 2
   import -window root "$capture_dir/how-to-play.png"
-  xdotool windowsize "$window" 1280 720
+  resize_game_window 1280 720
   sleep 2
   import -window "$window" "$capture_dir/how-to-play-1280x720.png"
-  xdotool windowsize "$window" 1920 1080
+  resize_game_window 1920 1080
   sleep 2
   xdotool key Escape
   sleep 1
@@ -162,7 +173,7 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
   done
   sleep 8
   import -window root "$capture_dir/court.png"
-  xdotool windowsize "$window" 1280 720
+  resize_game_window 1280 720
   sleep 2
   import -window "$window" "$capture_dir/court-1280x720.png"
   xdotool key F1
@@ -180,7 +191,7 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
   done
   sleep 1
   import -window "$window" "$capture_dir/pause-guide-1280x720.png"
-  xdotool windowsize "$window" 1920 1080
+  resize_game_window 1920 1080
   sleep 2
   import -window root "$capture_dir/pause-guide-1920x1080.png"
   xdotool key Escape
@@ -196,7 +207,7 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
   sleep 2
   # Keep the live rally at the smaller resolution to lighten software rendering
   # and make scripted keyboard checks more responsive.
-  xdotool windowsize "$window" 1280 720
+  resize_game_window 1280 720
   sleep 2
   # Attempt a serve and record the swing itself. The software renderer may
   # process an input several frames after xdotool sends it, so start the clip
@@ -513,10 +524,10 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
               >> "$capture_dir/extended-rally-match-results.txt"
             break
           fi
-          xdotool windowsize "$window" 1920 1080
+          resize_game_window 1920 1080
           sleep 2
           import -window root "$capture_dir/match-end-1920x1080.png"
-          xdotool windowsize "$window" 1280 720
+          resize_game_window 1280 720
           sleep 1
           printf "Captured the result screen at 1280×720 and 1920×1080; resumed for additional serves.\n" \
             >> "$capture_dir/extended-rally-match-results.txt"
@@ -635,7 +646,7 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
 
   # Return to the title, select the overview camera and capture that composition.
   # Spacing key presses gives the software-rendered player time to handle each one.
-  xdotool windowsize "$window" 1920 1080
+  resize_game_window 1920 1080
   sleep 2
   for key in Escape m Down Right Return Down Down Return Escape Return; do
     xdotool key --clearmodifiers "$key"
