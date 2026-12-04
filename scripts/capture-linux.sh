@@ -160,7 +160,6 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
   import -window "$window" "$capture_dir/racket-swing.png"
   # Exercise keyboard-only clears and follow incoming Elite shots through the
   # gold smash warning, capturing each available contact cue.
-  sleep 1.8
   # Follow the live movement cue with keyboard input until the contact window opens.
   # This is a scripted input check; it does not measure Windows input feel.
   contact_window_found=0
@@ -181,7 +180,7 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
     -i "$DISPLAY" -t 5 -vf scale=960:-2 -c:v libx264 -preset ultrafast \
     -pix_fmt yuv420p "$capture_dir/contact-window-approach.mp4" > "$capture_dir/contact-window-ffmpeg.log" 2>&1 &
   contact_clip_pid=$!
-  for attempt in $(seq 1 24); do
+  for attempt in $(seq 1 40); do
     frame="$capture_dir/contact-window-search.png"
     hud_image="$capture_dir/contact-window-guidance-crop.png"
     message_image="$capture_dir/contact-window-message-hud.png"
@@ -201,14 +200,25 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
     fi
     if grep -q "return" <<< "$hud_text" && ! grep -qE "clear[[:space:]-]*ready" <<< "$hud_text"; then
       shot_buffer_active=0
-      last_buffer_attempt=0
     fi
-    if grep -qE "return|smash[[:space:]-]*in|hit[[:space:]]*now" <<< "$hud_text"; then
+    if grep -qE "return|smash[[:space:]-]*in|hit[[:space:]]*now|hold.*watch|(go|move)[[:space:]]*(left|right|in|back)" <<< "$hud_text"; then
       if (( incoming_flight_active == 0 )); then
         incoming_flight_active=1
         shot_buffer_active=0
         last_buffer_attempt=0
       fi
+    fi
+    if (( incoming_flight_active == 1 && shot_buffer_active == 0 )) \
+      && (( last_buffer_attempt == 0 || attempt - last_buffer_attempt >= 2 )); then
+      # A shot can buffer before the player reaches the ring, including when
+      # the guidance says to hold position and watch rather than move.
+      buffer_attempt_count=$((buffer_attempt_count + 1))
+      xdotool keydown --clearmodifiers q
+      sleep .12
+      xdotool keyup q
+      last_buffer_attempt=$attempt
+      banner_check_due=$((attempt + 1))
+      printf "Frame %02d: tapped Q to buffer a clear during the incoming flight.\n" "$attempt" >> "$capture_dir/contact-window-inputs.txt"
     fi
     if grep -qE "clear[[:space:]-]*ready" <<< "$hud_text" && (( shot_buffer_capture_saved == 0 )); then
       cp "$frame" "$capture_dir/shot-buffer-meter.png"
@@ -217,9 +227,6 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
     fi
     if grep -qE "clear[[:space:]-]*ready" <<< "$hud_text"; then shot_buffer_active=1; fi
     if grep -qE "smash[[:space:]-]*in" <<< "$hud_text"; then
-      incoming_flight_active=1
-      shot_buffer_active=0
-      last_buffer_attempt=0
       if (( smash_warning_found == 0 )); then
         cp "$frame" "$capture_dir/incoming-smash-warning.png"
         printf "The incoming smash warning appeared after %s cue checks: %s\n" \
@@ -306,17 +313,6 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
     fi
 
     if [[ -n "$move_key" ]]; then
-      if (( shot_buffer_active == 0 && (last_buffer_attempt == 0 || attempt - last_buffer_attempt >= 2) )); then
-        # Buffer clear on each incoming flight; a previous clear cannot carry over
-        # once a player hit launches the shuttle back to the opponents.
-        buffer_attempt_count=$((buffer_attempt_count + 1))
-        xdotool keydown --clearmodifiers q
-        sleep .12
-        xdotool keyup q
-        last_buffer_attempt=$attempt
-        banner_check_due=$((attempt + 1))
-        printf "Frame %02d: tapped Q to buffer a clear.\n" "$attempt" >> "$capture_dir/contact-window-inputs.txt"
-      fi
       if [[ "$active_move_key" != "$move_key" ]]; then
         if [[ -n "$active_move_key" ]]; then xdotool keyup "$active_move_key"; fi
         xdotool keydown --clearmodifiers "$move_key"
