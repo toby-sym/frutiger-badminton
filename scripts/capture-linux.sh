@@ -60,6 +60,32 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
   import -window "$window" "$capture_dir/match-setup-quick11-1280x720.png"
   xdotool windowsize "$window" 1920 1080
   sleep 2
+  # Preserve the quick-11 setup images above, then use Elite and first-to-21
+  # for the live rally so high rival contacts can expose the smash warning.
+  xdotool key Up
+  sleep .5
+  xdotool key Right
+  sleep .5
+  xdotool key Right
+  sleep 1
+  import -window root "$capture_dir/match-setup-elite-11.png"
+  xdotool windowsize "$window" 1280 720
+  sleep 1
+  import -window "$window" "$capture_dir/match-setup-elite-11-1280x720.png"
+  xdotool windowsize "$window" 1920 1080
+  sleep 1
+  xdotool key Down
+  sleep .5
+  xdotool key Right
+  sleep .5
+  xdotool key Right
+  sleep 1
+  import -window root "$capture_dir/match-setup-elite-21.png"
+  xdotool windowsize "$window" 1280 720
+  sleep 1
+  import -window "$window" "$capture_dir/match-setup-elite-21-1280x720.png"
+  xdotool windowsize "$window" 1920 1080
+  sleep 1
   xdotool key Escape
   sleep 1
 
@@ -132,16 +158,21 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
   xdotool key f
   sleep 1
   import -window "$window" "$capture_dir/racket-swing.png"
-  # Exercise keyboard-only clear, drop and smash inputs across the first incoming
-  # shot, capturing each buffered cue while the shuttle approaches the player.
+  # Exercise keyboard-only clears and follow incoming Elite shots through the
+  # gold smash warning, capturing each available contact cue.
   sleep 1.8
   # Follow the live movement cue with keyboard input until the contact window opens.
   # This is a scripted input check; it does not measure Windows input feel.
   contact_window_found=0
+  contact_cue_frame_saved=0
   contact_shot_registered=0
+  smash_warning_found=0
+  smash_contact_found=0
   shot_buffer_capture_saved=0
   buffer_attempt_count=0
   last_buffer_attempt=0
+  incoming_flight_active=0
+  shot_buffer_active=0
   banner_check_due=0
   active_move_key=""
   dash_used=0
@@ -163,10 +194,46 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
     frame_text="$(printf "%s" "$hud_text" | tr "\n" " ")"
     printf "Frame %02d: %s\n" "$attempt" "$frame_text" >> "$capture_dir/contact-window-guidance.txt"
 
+    if grep -qE "to rivals|receive next|serve next" <<< "$hud_text"; then
+      incoming_flight_active=0
+      shot_buffer_active=0
+      last_buffer_attempt=0
+    fi
+    if grep -q "return" <<< "$hud_text" && ! grep -qE "clear[[:space:]-]*ready" <<< "$hud_text"; then
+      shot_buffer_active=0
+      last_buffer_attempt=0
+    fi
+    if grep -qE "return|smash[[:space:]-]*in|hit[[:space:]]*now" <<< "$hud_text"; then
+      if (( incoming_flight_active == 0 )); then
+        incoming_flight_active=1
+        shot_buffer_active=0
+        last_buffer_attempt=0
+      fi
+    fi
     if grep -qE "clear[[:space:]-]*ready" <<< "$hud_text" && (( shot_buffer_capture_saved == 0 )); then
       cp "$frame" "$capture_dir/shot-buffer-meter.png"
       printf "The HUD confirmed the Q buffer: %s\n" "$frame_text" > "$capture_dir/shot-buffer-meter-result.txt"
       shot_buffer_capture_saved=1
+    fi
+    if grep -qE "clear[[:space:]-]*ready" <<< "$hud_text"; then shot_buffer_active=1; fi
+    if grep -qE "smash[[:space:]-]*in" <<< "$hud_text"; then
+      incoming_flight_active=1
+      shot_buffer_active=0
+      last_buffer_attempt=0
+      if (( smash_warning_found == 0 )); then
+        cp "$frame" "$capture_dir/incoming-smash-warning.png"
+        printf "The incoming smash warning appeared after %s cue checks: %s\n" \
+          "$attempt" "$frame_text" > "$capture_dir/incoming-smash-warning-result.txt"
+      fi
+      smash_warning_found=1
+    fi
+    if grep -q "smash" <<< "$hud_text" && grep -qE "hit[[:space:]]*now|hit[[:space:]]*window" <<< "$hud_text"; then
+      if (( smash_contact_found == 0 )); then
+        cp "$frame" "$capture_dir/incoming-smash-hit-window.png"
+        printf "The incoming smash reached the contact cue after %s checks: %s\n" \
+          "$attempt" "$frame_text" > "$capture_dir/incoming-smash-hit-window-result.txt"
+      fi
+      smash_contact_found=1
     fi
     if (( banner_check_due > 0 && attempt >= banner_check_due )); then
       convert "$frame" -crop 1000x85+140+632 +repage -resize 200% -colorspace Gray "$message_image"
@@ -177,13 +244,30 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
         printf "The rally banner confirmed a player clear during the guided approach: %s\n" \
           "$(printf "%s" "$message_text" | tr "\n" " ")" > "$capture_dir/contact-window-shot-result.txt"
         contact_shot_registered=1
-        break
+        if (( contact_window_found == 0 )); then
+          printf "A player clear banner confirmed contact during the guided approach; no separate HIT NOW frame was captured.\n" \
+            > "$capture_dir/contact-window-result.txt"
+        fi
+        contact_window_found=1
+        if [[ -n "$active_move_key" ]]; then
+          xdotool keyup "$active_move_key"
+          active_move_key=""
+        fi
       fi
     fi
     if grep -qE "hit[[:space:]]*now|hit[[:space:]]*window" <<< "$hud_text"; then
-      cp "$frame" "$capture_dir/contact-window.png"
-      printf "The contact window appeared after %s cue checks.\n" "$attempt" > "$capture_dir/contact-window-result.txt"
+      if (( contact_cue_frame_saved == 0 )); then
+        cp "$frame" "$capture_dir/contact-window.png"
+        printf "The contact window appeared after %s cue checks: %s\n" \
+          "$attempt" "$frame_text" > "$capture_dir/contact-window-result.txt"
+        contact_cue_frame_saved=1
+      fi
       contact_window_found=1
+      if (( smash_contact_found == 1 )); then
+        cp "$frame" "$capture_dir/incoming-smash-hit-window.png"
+        printf "The incoming smash contact cue appeared after %s checks: %s\n" \
+          "$attempt" "$frame_text" > "$capture_dir/incoming-smash-hit-window-result.txt"
+      fi
       if [[ -n "$active_move_key" ]]; then
         xdotool keyup "$active_move_key"
         active_move_key=""
@@ -211,7 +295,7 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
         printf "Q was pressed at contact, but the event banner showed no clear-hit confirmation: %s\n" \
           "$(printf "%s" "$reply_message_text" | tr "\n" " ")" > "$capture_dir/contact-window-shot-result.txt"
       fi
-      break
+      if (( smash_contact_found == 1 )); then break; fi
     fi
 
     move_key=""
@@ -222,8 +306,9 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
     fi
 
     if [[ -n "$move_key" ]]; then
-      if (( shot_buffer_capture_saved == 0 && (last_buffer_attempt == 0 || attempt - last_buffer_attempt >= 2) )); then
-        # Refresh clear while approaching; the Relaxed buffer lasts .7 seconds.
+      if (( shot_buffer_active == 0 && (last_buffer_attempt == 0 || attempt - last_buffer_attempt >= 2) )); then
+        # Buffer clear on each incoming flight; a previous clear cannot carry over
+        # once a player hit launches the shuttle back to the opponents.
         buffer_attempt_count=$((buffer_attempt_count + 1))
         xdotool keydown --clearmodifiers q
         sleep .12
@@ -237,14 +322,13 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
         xdotool keydown --clearmodifiers "$move_key"
         active_move_key=$move_key
       fi
-      if (( dash_used == 0 )); then
-        # Use the ready dash once on the first live direction cue, while keeping
-        # that direction held so the dash travels toward the recommended spot.
+      if (( smash_warning_found == 1 && dash_used == 0 )); then
+        # Save the ready dash for an incoming smash and follow its live direction.
         xdotool keydown Shift_L
         sleep .18
         xdotool keyup Shift_L
         dash_used=1
-        printf "Frame %02d: dashed toward the first live cue.\n" "$attempt" >> "$capture_dir/contact-window-inputs.txt"
+        printf "Frame %02d: dashed toward the incoming smash cue.\n" "$attempt" >> "$capture_dir/contact-window-inputs.txt"
       fi
       printf "Frame %02d: holding %s toward the latest HUD cue.\n" "$attempt" "$move_key" >> "$capture_dir/contact-window-inputs.txt"
       # Keep direction held through the next cue check instead of waiting idle.
@@ -272,6 +356,14 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
   if (( shot_buffer_capture_saved == 0 )); then
     printf "Q was tapped %s times, but the capture never observed a CLEAR READY cue.\n" \
       "$buffer_attempt_count" > "$capture_dir/shot-buffer-meter-result.txt"
+  fi
+  if (( smash_warning_found == 0 )); then
+    printf "No incoming smash warning was observed in %s guidance checks.\n" "$attempt" \
+      > "$capture_dir/incoming-smash-warning-result.txt"
+  fi
+  if (( smash_contact_found == 0 )); then
+    printf "No incoming smash contact cue was observed in the guided approach.\n" \
+      > "$capture_dir/incoming-smash-hit-window-result.txt"
   fi
 
   shot_key_index=0
