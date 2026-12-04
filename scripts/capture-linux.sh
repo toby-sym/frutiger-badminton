@@ -111,6 +111,7 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
   contact_window_found=0
   contact_shot_registered=0
   shot_buffer_capture_saved=0
+  buffer_attempt_count=0
   buffer_text="No guided incoming shot was observed."
   dash_used=0
   for attempt in $(seq 1 24); do
@@ -163,15 +164,17 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
         # Re-tap Q during guided incoming flight until the HUD confirms it is
         # buffered. Software rendering can delay input by several frames, so
         # do not treat a sent key as proof that the game received it.
+        buffer_attempt_count=$((buffer_attempt_count + 1))
         xdotool keydown --clearmodifiers q
         sleep .08
         xdotool keyup q
         sleep .04
-        buffer_frame="$capture_dir/shot-buffer-meter-attempt.png"
-        buffer_hud="$capture_dir/shot-buffer-meter-attempt-hud.png"
+        buffer_frame="$capture_dir/shot-buffer-meter-attempt-$buffer_attempt_count.png"
+        buffer_hud="$capture_dir/shot-buffer-meter-attempt-$buffer_attempt_count-hud.png"
         import -window "$window" "$buffer_frame"
         convert "$buffer_frame" -crop 360x280+0+0 +repage -resize 200% -colorspace Gray "$buffer_hud"
         buffer_text="$(tesseract "$buffer_hud" stdout --psm 6 2>/dev/null | tr '[:upper:]' '[:lower:]')"
+        printf "Attempt %02d: %s\n" "$buffer_attempt_count" "$(printf "%s" "$buffer_text" | tr "\n" " ")" >> "$capture_dir/shot-buffer-meter-attempts.txt"
         if grep -qE "clear[[:space:]]*ready" <<< "$buffer_text"; then
           cp "$buffer_frame" "$capture_dir/shot-buffer-meter.png"
           printf "The HUD confirmed the Q buffer: %s\n" "$(printf "%s" "$buffer_text" | tr "\n" " ")" > "$capture_dir/shot-buffer-meter-result.txt"
