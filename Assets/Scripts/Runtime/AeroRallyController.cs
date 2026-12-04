@@ -2147,20 +2147,21 @@ namespace FrutigerBadminton
                 GUI.Label(new Rect(104f, 192f, 220f, 18f), "Fast + flat  ·  Jump first", hintStyle);
                 GUI.color = RallyGuidanceColor();
                 GUI.Label(new Rect(28f, 214f, 298f, 22f), RallyGuidance(false), labelStyle);
+                DrawShotBufferMeter(new Rect(28f, 236f, 298f, 3f));
                 GUI.color = new Color(.64f, .84f, .88f);
-                GUI.Label(new Rect(28f, 238f, 298f, 18f), "FIRST TO " + pointsToWin + "  ·  WIN BY 2", hintStyle);
-                GUI.Label(new Rect(28f, 256f, 298f, 18f), "ODD LEFT  ·  EVEN RIGHT", hintStyle);
+                GUI.Label(new Rect(28f, 242f, 298f, 18f), "FIRST TO " + pointsToWin + "  ·  WIN BY 2", hintStyle);
+                GUI.Label(new Rect(28f, 260f, 298f, 18f), "ODD LEFT  ·  EVEN RIGHT", hintStyle);
 
                 float dashDuration = Mathf.Max(.55f, 1.05f - upgradeLevels[(int)SoloUpgrade.TurboDash] * .1f);
                 float dashReady = 1f - Mathf.Clamp01(dashCooldown / dashDuration);
-                GUI.Label(new Rect(28f, 274f, 160f, 22f), controllerConnected ? "RB  AERO DASH" : "SHIFT  AERO DASH", labelStyle);
-                GUI.Label(new Rect(190f, 274f, 136f, 22f), dashCooldown <= 0f ? "READY" : "RECHARGING", hintStyle);
+                GUI.Label(new Rect(28f, 278f, 160f, 22f), controllerConnected ? "RB  AERO DASH" : "SHIFT  AERO DASH", labelStyle);
+                GUI.Label(new Rect(190f, 278f, 136f, 22f), dashCooldown <= 0f ? "READY" : "RECHARGING", hintStyle);
                 GUI.color = new Color(.04f, .18f, .23f, .95f);
-                GUI.DrawTexture(new Rect(28f, 299f, 298f, 8f), Texture2D.whiteTexture);
+                GUI.DrawTexture(new Rect(28f, 303f, 298f, 8f), Texture2D.whiteTexture);
                 GUI.color = Color.Lerp(new Color(1f, .56f, .53f), new Color(.3f, 1f, .82f), dashReady);
-                GUI.DrawTexture(new Rect(28f, 299f, 298f * dashReady, 8f), Texture2D.whiteTexture);
+                GUI.DrawTexture(new Rect(28f, 303f, 298f * dashReady, 8f), Texture2D.whiteTexture);
                 GUI.color = Color.white;
-                GUI.Label(new Rect(28f, 314f, 298f, 20f), controllerConnected ? "START  PAUSE   /   A SELECT" : "ESC  PAUSE   /   ENTER SELECT", hintStyle);
+                GUI.Label(new Rect(28f, 318f, 298f, 20f), controllerConnected ? "START  PAUSE   /   A SELECT" : "ESC  PAUSE   /   ENTER SELECT", hintStyle);
             }
             else DrawCompactControls(controllerConnected);
 
@@ -2318,28 +2319,43 @@ namespace FrutigerBadminton
             GUI.Label(new Rect(28f, 22f, 236f, 24f), "FRUTIGER BADMINTON", labelStyle);
             GUI.color = RallyGuidanceColor();
             GUI.Label(new Rect(28f, 46f, 236f, 20f), RallyGuidance(true), hintStyle);
-            DrawShotControlRow(28f, 68f, 236f,
+            DrawShotBufferMeter(new Rect(28f, 66f, 236f, 3f));
+            DrawShotControlRow(28f, 72f, 236f,
                 controllerConnected ? "LB clear" : "Q/LMB clear", ShotStyle.Clear,
                 controllerConnected ? "X drop" : "E/RMB drop", ShotStyle.Drop);
-            DrawShotControlRow(28f, 88f, 236f,
+            DrawShotControlRow(28f, 92f, 236f,
                 controllerConnected ? "B drive" : "F drive", ShotStyle.Drive,
                 controllerConnected ? "Y smash" : "R smash", ShotStyle.Smash);
             GUI.color = new Color(.68f, .89f, .93f);
-            GUI.Label(new Rect(28f, 110f, 236f, 20f),
+            GUI.Label(new Rect(28f, 114f, 236f, 20f),
                 controllerConnected ? "STICK MOVE · A JUMP" : "WASD MOVE · SPACE JUMP", hintStyle);
             GUI.color = new Color(.78f, .95f, .97f);
             float dashDuration = Mathf.Max(.55f, 1.05f - upgradeLevels[(int)SoloUpgrade.TurboDash] * .1f);
             float dashReady = 1f - Mathf.Clamp01(dashCooldown / dashDuration);
-            GUI.Label(new Rect(28f, 132f, 236f, 20f),
+            GUI.Label(new Rect(28f, 136f, 236f, 20f),
                 (controllerConnected ? "RB" : "SHIFT") + "  AERO DASH  " + (dashCooldown <= 0f ? "READY" : "RECHARGING"), hintStyle);
             GUI.color = new Color(.04f, .18f, .23f, .95f);
-            GUI.DrawTexture(new Rect(28f, 153f, 236f, 5f), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(28f, 157f, 236f, 5f), Texture2D.whiteTexture);
             GUI.color = Color.Lerp(new Color(1f, .56f, .53f), new Color(.3f, 1f, .82f), dashReady);
-            GUI.DrawTexture(new Rect(28f, 153f, 236f * dashReady, 5f), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(28f, 157f, 236f * dashReady, 5f), Texture2D.whiteTexture);
             GUI.color = new Color(.68f, .89f, .93f);
-            GUI.Label(new Rect(28f, 164f, 236f, 20f), controllerConnected
+            GUI.Label(new Rect(28f, 168f, 236f, 20f), controllerConnected
                 ? "SELECT CONTROLS · START PAUSE" : "F1 CONTROLS · ESC PAUSE", hintStyle);
             GUI.color = Color.white;
+        }
+
+        void DrawShotBufferMeter(Rect rect)
+        {
+            if (!shotInputBuffered || Event.current.type != EventType.Repaint) return;
+
+            Color previous = GUI.color;
+            GUI.color = new Color(.015f, .07f, .11f, .96f);
+            GUI.DrawTexture(rect, Texture2D.whiteTexture);
+
+            float remaining = Mathf.Clamp01(shotInputBufferRemaining / ActiveShotInputBufferDuration);
+            GUI.color = ShotTint(bufferedShotStyle);
+            GUI.DrawTexture(new Rect(rect.x, rect.y, rect.width * remaining, rect.height), Texture2D.whiteTexture);
+            GUI.color = previous;
         }
 
         void DrawRunBuild()
