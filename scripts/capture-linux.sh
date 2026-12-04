@@ -109,6 +109,7 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
   # Follow the live movement cue with keyboard input until the contact window opens.
   # This is a scripted input check; it does not measure Windows input feel.
   contact_window_found=0
+  contact_shot_registered=0
   dash_used=0
   for attempt in $(seq 1 24); do
     frame="$capture_dir/contact-window-search.png"
@@ -122,6 +123,23 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
       cp "$frame" "$capture_dir/contact-window.png"
       printf "The contact window appeared after %s cue checks.\n" "$attempt" > "$capture_dir/contact-window-result.txt"
       contact_window_found=1
+      # Fire a clear immediately on the detected contact cue and capture the
+      # next HUD frame so the artifact records whether the return registered.
+      xdotool keydown --clearmodifiers q
+      sleep .16
+      xdotool keyup q
+      sleep .12
+      reply="$capture_dir/contact-window-shot.png"
+      reply_hud="$capture_dir/contact-window-shot-hud.png"
+      import -window "$window" "$reply"
+      convert "$reply" -crop 360x280+0+0 +repage -resize 200% -colorspace Gray "$reply_hud"
+      reply_text="$(tesseract "$reply_hud" stdout --psm 6 2>/dev/null | tr '[:upper:]' '[:lower:]')"
+      if grep -qE "aqua[[:space:]]+clear|rally[[:space:]]+[0-9]+" <<< "$reply_text"; then
+        printf "The immediate Q return registered: %s\n" "$(printf "%s" "$reply_text" | tr "\n" " ")" > "$capture_dir/contact-window-shot-result.txt"
+        contact_shot_registered=1
+      else
+        printf "Q was pressed at contact, but the next frame showed no clear-hit confirmation: %s\n" "$(printf "%s" "$reply_text" | tr "\n" " ")" > "$capture_dir/contact-window-shot-result.txt"
+      fi
       break
     fi
 
@@ -159,6 +177,7 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
   if (( contact_window_found == 0 )); then
     import -window "$window" "$capture_dir/contact-window-not-reached.png"
     printf "The scripted movement did not enter the contact window.\n" > "$capture_dir/contact-window-result.txt"
+    printf "No shot was attempted because the contact window was not observed.\n" > "$capture_dir/contact-window-shot-result.txt"
   fi
 
   shot_key_index=0
