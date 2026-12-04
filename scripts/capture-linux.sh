@@ -255,7 +255,8 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
       convert "$frame" -crop 1000x85+140+632 +repage -resize 200% -colorspace Gray "$message_image"
       message_text="$(tesseract "$message_image" stdout --psm 7 2>/dev/null | tr '[:upper:]' '[:lower:]')"
       banner_check_due=0
-      if grep -qE "aqua[[:space:]-]*clear" <<< "$message_text"; then
+      if grep -qE "aqua[[:space:]-]*clear" <<< "$message_text" \
+        && ! grep -qE "rival" <<< "$message_text"; then
         cp "$frame" "$capture_dir/contact-window-shot.png"
         printf "The rally banner confirmed a player clear during the guided approach: %s\n" \
           "$(printf "%s" "$message_text" | tr "\n" " ")" > "$capture_dir/contact-window-shot-result.txt"
@@ -300,7 +301,8 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
         import -window "$window" "$reply"
         convert "$reply" -crop 1000x85+140+632 +repage -resize 200% -colorspace Gray "$reply_message"
         reply_message_text="$(tesseract "$reply_message" stdout --psm 6 2>/dev/null | tr '[:upper:]' '[:lower:]')"
-        if grep -qE "aqua[[:space:]-]*clear" <<< "$reply_message_text"; then
+        if grep -qE "aqua[[:space:]-]*clear" <<< "$reply_message_text" \
+          && ! grep -qE "rival" <<< "$reply_message_text"; then
           printf "The scripted Q reached the rally event banner: %s\n" \
             "$(printf "%s" "$reply_message_text" | tr "\n" " ")" > "$capture_dir/contact-window-shot-result.txt"
           contact_shot_registered=1
@@ -405,8 +407,12 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
     extended_attempt=0
     extended_dash_used="$dash_used"
     extended_last_buffer_attempt=0
+    extended_last_serve_attempt=0
+    extended_receive_streak=0
+    extended_restart_count=0
     extended_move_key=""
     printf "Extended rally HUD cue scan:\n" > "$capture_dir/extended-rally-cues.txt"
+    : > "$capture_dir/extended-rally-match-results.txt"
     for extended_attempt in $(seq 1 180); do
       extended_frame="$capture_dir/extended-rally-monitor-frame.png"
       extended_hud_image="$capture_dir/extended-rally-guidance-crop.png"
@@ -432,6 +438,41 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
             "$extended_attempt" "$extended_frame_text" > "$capture_dir/incoming-smash-hit-window-result.txt"
         fi
         smash_contact_found=1
+      fi
+
+      if grep -qE "receive[[:space:]]+next" <<< "$extended_hud_text"; then
+        extended_receive_streak=$((extended_receive_streak + 1))
+      else
+        extended_receive_streak=0
+      fi
+      if (( extended_receive_streak >= 6 )); then
+        extended_match_end_image="$capture_dir/extended-rally-match-end-crop.png"
+        convert "$extended_frame" -crop 320x80+480+155 +repage -resize 200% -colorspace Gray \
+          "$extended_match_end_image"
+        extended_match_end_text="$(tesseract "$extended_match_end_image" stdout --psm 6 2>/dev/null | tr '[:upper:]' '[:lower:]')"
+        if grep -qE "match[[:space:]]+(lost|won)" <<< "$extended_match_end_text"; then
+          extended_restart_count=$((extended_restart_count + 1))
+          cp "$extended_frame" "$capture_dir/extended-rally-match-result-$extended_restart_count.png"
+          printf "Sample %03d: %s\n" "$extended_attempt" \
+            "$(printf "%s" "$extended_match_end_text" | tr "\n" " ")" \
+            >> "$capture_dir/extended-rally-match-results.txt"
+          if (( extended_restart_count >= 3 )); then
+            printf "Stopped after %s completed scripted matches.\n" \
+              "$extended_restart_count" >> "$capture_dir/extended-rally-match-results.txt"
+            break
+          fi
+          printf "Sample %03d: started another match after the results screen.\n" \
+            "$extended_attempt" >> "$capture_dir/extended-rally-match-results.txt"
+          xdotool key Return
+          sleep 2
+          extended_receive_streak=0
+          extended_last_buffer_attempt=0
+          extended_last_serve_attempt=0
+          extended_dash_used=0
+          dash_used=0
+        else
+          extended_receive_streak=0
+        fi
       fi
 
       extended_move_key=""
@@ -469,6 +510,15 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
         printf "Sample %03d: buffered Q while tracking the incoming cue.\n" \
           "$extended_attempt" >> "$capture_dir/contact-window-inputs.txt"
       fi
+      if grep -qE "your[[:space:]]+serve|serve.*tap[[:space:]]*shot" <<< "$extended_hud_text" \
+        && (( extended_last_serve_attempt == 0 || extended_attempt - extended_last_serve_attempt >= 2 )); then
+        xdotool keydown --clearmodifiers q
+        sleep .08
+        xdotool keyup q
+        extended_last_serve_attempt=$extended_attempt
+        printf "Sample %03d: tapped Q to start the next serve.\n" \
+          "$extended_attempt" >> "$capture_dir/contact-window-inputs.txt"
+      fi
       sleep .35
     done
     if [[ -n "$active_move_key" ]]; then
@@ -482,6 +532,10 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
     if (( smash_contact_found == 0 )); then
       printf "No incoming smash contact cue was observed in %s guided checks or %s extended-rally samples.\n" \
         "$attempt" "$extended_attempt" > "$capture_dir/incoming-smash-hit-window-result.txt"
+    fi
+    if [[ ! -s "$capture_dir/extended-rally-match-results.txt" ]]; then
+      printf "The extended-rally scan ended before a scripted match result was recorded.\n" \
+        > "$capture_dir/extended-rally-match-results.txt"
     fi
     import -window "$window" "$capture_dir/rally-extended.png"
   fi
