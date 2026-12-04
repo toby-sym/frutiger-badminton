@@ -401,9 +401,88 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
   sleep 4
   import -window "$window" "$capture_dir/rally-late.png"
   if [[ "${CAPTURE_EXTENDED_RALLY:-0}" == 1 ]]; then
-    # The software renderer advances the match slowly on shared runners.
-    sleep 45
-    sleep 45
+    # Sample the brief smash HUD cues throughout the longer software-rendered rally.
+    extended_attempt=0
+    extended_dash_used="$dash_used"
+    extended_last_buffer_attempt=0
+    extended_move_key=""
+    printf "Extended rally HUD cue scan:\n" > "$capture_dir/extended-rally-cues.txt"
+    for extended_attempt in $(seq 1 180); do
+      extended_frame="$capture_dir/extended-rally-monitor-frame.png"
+      extended_hud_image="$capture_dir/extended-rally-guidance-crop.png"
+      import -window "$window" "$extended_frame"
+      convert "$extended_frame" -crop 280x32+20+42 +repage -resize 200% -colorspace Gray "$extended_hud_image"
+      extended_hud_text="$(tesseract "$extended_hud_image" stdout --psm 7 2>/dev/null | tr '[:upper:]' '[:lower:]')"
+      extended_frame_text="$(printf "%s" "$extended_hud_text" | tr "\n" " ")"
+      printf "Sample %03d: %s\n" "$extended_attempt" "$extended_frame_text" >> "$capture_dir/extended-rally-cues.txt"
+
+      if grep -qE "smash[[:space:]-]*in" <<< "$extended_hud_text"; then
+        if (( smash_warning_found == 0 )); then
+          cp "$extended_frame" "$capture_dir/incoming-smash-warning.png"
+          printf "The incoming smash warning appeared during the extended rally at sample %s: %s\n" \
+            "$extended_attempt" "$extended_frame_text" > "$capture_dir/incoming-smash-warning-result.txt"
+        fi
+        smash_warning_found=1
+      fi
+      if grep -q "smash" <<< "$extended_hud_text" \
+        && grep -qE "hit[[:space:]-]*now|hit[[:space:]-]*window" <<< "$extended_hud_text"; then
+        if (( smash_contact_found == 0 )); then
+          cp "$extended_frame" "$capture_dir/incoming-smash-hit-window.png"
+          printf "The incoming smash contact cue appeared during the extended rally at sample %s: %s\n" \
+            "$extended_attempt" "$extended_frame_text" > "$capture_dir/incoming-smash-hit-window-result.txt"
+        fi
+        smash_contact_found=1
+      fi
+
+      extended_move_key=""
+      if grep -qE "(go|move)[[:space:]]*left" <<< "$extended_hud_text"; then extended_move_key=a
+      elif grep -qE "(go|move)[[:space:]]*right" <<< "$extended_hud_text"; then extended_move_key=d
+      elif grep -qE "(go|move)[[:space:]]*in" <<< "$extended_hud_text"; then extended_move_key=w
+      elif grep -qE "(go|move)[[:space:]]*back" <<< "$extended_hud_text"; then extended_move_key=s
+      fi
+      if [[ -n "$extended_move_key" ]]; then
+        if [[ "$active_move_key" != "$extended_move_key" ]]; then
+          if [[ -n "$active_move_key" ]]; then xdotool keyup "$active_move_key"; fi
+          xdotool keydown --clearmodifiers "$extended_move_key"
+          active_move_key="$extended_move_key"
+        fi
+        if (( smash_warning_found == 1 && extended_dash_used == 0 )); then
+          xdotool keydown Shift_L
+          sleep .18
+          xdotool keyup Shift_L
+          extended_dash_used=1
+          dash_used=1
+          printf "Sample %03d: dashed toward the incoming smash cue.\n" \
+            "$extended_attempt" >> "$capture_dir/contact-window-inputs.txt"
+        fi
+      elif [[ -n "$active_move_key" ]]; then
+        xdotool keyup "$active_move_key"
+        active_move_key=""
+      fi
+      if grep -qE "return|smash[[:space:]-]*in|hit[[:space:]]*now|hold.*(watch|tap|buffer)" \
+        <<< "$extended_hud_text" \
+        && (( extended_last_buffer_attempt == 0 || extended_attempt - extended_last_buffer_attempt >= 2 )); then
+        xdotool keydown --clearmodifiers q
+        sleep .08
+        xdotool keyup q
+        extended_last_buffer_attempt=$extended_attempt
+        printf "Sample %03d: buffered Q while tracking the incoming cue.\n" \
+          "$extended_attempt" >> "$capture_dir/contact-window-inputs.txt"
+      fi
+      sleep .35
+    done
+    if [[ -n "$active_move_key" ]]; then
+      xdotool keyup "$active_move_key"
+      active_move_key=""
+    fi
+    if (( smash_warning_found == 0 )); then
+      printf "No incoming smash warning was observed in %s guided checks or %s extended-rally samples.\n" \
+        "$attempt" "$extended_attempt" > "$capture_dir/incoming-smash-warning-result.txt"
+    fi
+    if (( smash_contact_found == 0 )); then
+      printf "No incoming smash contact cue was observed in %s guided checks or %s extended-rally samples.\n" \
+        "$attempt" "$extended_attempt" > "$capture_dir/incoming-smash-hit-window-result.txt"
+    fi
     import -window "$window" "$capture_dir/rally-extended.png"
   fi
 
