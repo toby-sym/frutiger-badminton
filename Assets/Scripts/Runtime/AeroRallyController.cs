@@ -185,12 +185,14 @@ namespace FrutigerBadminton
         float ActiveHalfWidth => IsSingles ? SinglesHalfWidth : CourtHalfWidth;
         float ActiveShotInputBufferDuration => matchDifficulty == MatchDifficulty.Relaxed
             ? RelaxedShotInputBufferDuration : ShotInputBufferDuration;
-        float RivalReactionDelay => matchDifficulty == MatchDifficulty.Relaxed ? .56f
-            : matchDifficulty == MatchDifficulty.Elite ? .14f : .3f;
-        float RivalMoveSpeed => matchDifficulty == MatchDifficulty.Relaxed ? 3.55f
-            : matchDifficulty == MatchDifficulty.Elite ? 5.3f : 4.35f;
-        float RivalReturnReach => matchDifficulty == MatchDifficulty.Relaxed ? .88f
-            : matchDifficulty == MatchDifficulty.Elite ? 1.3f : 1.05f;
+        float MatchShotPaceMultiplier => matchDifficulty == MatchDifficulty.Relaxed ? 1.1f
+            : matchDifficulty == MatchDifficulty.Elite ? .9f : 1f;
+        float RivalReactionDelay => matchDifficulty == MatchDifficulty.Relaxed ? .5f
+            : matchDifficulty == MatchDifficulty.Elite ? .3f : .4f;
+        float RivalMoveSpeed => matchDifficulty == MatchDifficulty.Relaxed ? 3.8f
+            : matchDifficulty == MatchDifficulty.Elite ? 4.7f : 4.25f;
+        float RivalReturnReach => matchDifficulty == MatchDifficulty.Relaxed ? .92f
+            : matchDifficulty == MatchDifficulty.Elite ? 1.12f : 1.02f;
         float PlayerShotReach => 1.7f + upgradeLevels[(int)SoloUpgrade.ExtendedSweetSpot] * .16f
             + jumpHeight * .5f + (matchDifficulty == MatchDifficulty.Relaxed ? RelaxedHitReachBonus : 0f);
 
@@ -1323,8 +1325,8 @@ namespace FrutigerBadminton
                 : Mathf.Min(Mathf.Abs(player.position.x - 2.2f), Mathf.Abs(partner.position.x - 2.2f), Mathf.Abs(partnerTwo.position.x - 2.2f));
             bool aimLeft = leftCoverage > rightCoverage || (Mathf.Approximately(leftCoverage, rightCoverage) && Random.value < .5f);
             bool aimAtPlayer = style == ShotStyle.Smash || Random.value < .35f;
-            float inaccuracy = matchDifficulty == MatchDifficulty.Relaxed ? .75f
-                : matchDifficulty == MatchDifficulty.Elite ? .22f : .45f;
+            float inaccuracy = matchDifficulty == MatchDifficulty.Relaxed ? .72f
+                : matchDifficulty == MatchDifficulty.Elite ? .36f : .52f;
             float targetX = aimAtPlayer ? player.position.x + Random.Range(-inaccuracy, inaccuracy)
                 : (aimLeft ? -ActiveHalfWidth * .76f : ActiveHalfWidth * .76f) + Random.Range(-inaccuracy, inaccuracy);
             if (aimAtPlayer && style != ShotStyle.Drop)
@@ -1362,6 +1364,16 @@ namespace FrutigerBadminton
             return ShotStyle.Clear;
         }
 
+        string DifficultyPaceSummary()
+        {
+            string name = matchDifficulty.ToString().ToUpperInvariant();
+            string pace = matchDifficulty == MatchDifficulty.Relaxed ? "SLOW"
+                : matchDifficulty == MatchDifficulty.Elite ? "FAST" : "BALANCED";
+            int speedLevel = (int)matchDifficulty + 1;
+            string pips = new string('●', speedLevel) + new string('○', 3 - speedLevel);
+            return name + " · " + pace + " PACE · " + pips;
+        }
+
         void Launch(Vector3 start, Vector3 target, float duration, bool receiverIsPlayer, bool playerShot, ShotStyle style = ShotStyle.Clear)
         {
             playerServeReady = false;
@@ -1369,6 +1381,9 @@ namespace FrutigerBadminton
             flightTarget = target;
             assignedOpponentReceiver = receiverIsPlayer ? null : ChooseClosestOpponent();
             assignedFriendlyReceiver = null;
+            // Keep rally tempo symmetric: the same difficulty pace applies to
+            // every side and preserves each shot's relative duration.
+            duration *= MatchShotPaceMultiplier;
             if (playerShot)
                 duration *= Mathf.Lerp(1f, .875f, upgradeLevels[(int)SoloUpgrade.PrismStrings] / (float)MaxUpgradeLevel);
             flightDuration = duration;
@@ -2558,7 +2573,7 @@ namespace FrutigerBadminton
                 GUI.Label(new Rect(mainPanel.x + 36f, top + 238f, mainWidth - 72f, 34f), "MATCH SETUP", titleSubtitleStyle);
                 float buttonWidth = mainWidth - 72f;
                 string mode = IsSingles ? "MODE     SINGLES  ·  1 VS 1" : "MODE     3 VS 3 TEAM";
-                string difficulty = "AI LEVEL     " + matchDifficulty.ToString().ToUpperInvariant();
+                string difficulty = "AI LEVEL     " + DifficultyPaceSummary();
                 string scoring = pointsToWin == 11 ? "POINTS     QUICK · FIRST TO 11" : "POINTS     FIRST TO " + pointsToWin;
                 if (DrawTitleButton(new Rect(mainPanel.x + 36f, top + 282f, buttonWidth, 50f), mode, titleMenuSelection == 0))
                     ToggleMatchOption(0);
