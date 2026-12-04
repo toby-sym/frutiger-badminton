@@ -20,6 +20,7 @@ namespace FrutigerBadminton
         const float ShotInputBufferDuration = .6f;
         const float RelaxedShotInputBufferDuration = .7f;
         const float RelaxedHitReachBonus = .35f;
+        const float MusicCrossfadeDuration = 60f / 112f * 8f;
         const float DefaultMusicVolume = .32f;
         const float DefaultSfxVolume = .9f;
         const string MusicVolumePreference = "Frutiger.MusicVolume";
@@ -50,6 +51,7 @@ namespace FrutigerBadminton
         readonly int[] upgradeLevels = new int[6];
         readonly SoloUpgrade[] upgradeOffers = new SoloUpgrade[3];
         readonly AudioClip[] shotAudioClips = new AudioClip[4];
+        readonly AudioClip[] musicArrangements = new AudioClip[3];
         MaterialPropertyBlock landingMarkerProperties;
         MaterialPropertyBlock playerMarkerProperties;
         Transform player;
@@ -78,6 +80,11 @@ namespace FrutigerBadminton
         TrailRenderer dashTrail;
         AudioSource rallyAudio;
         AudioSource musicAudio;
+        AudioSource musicTransitionAudio;
+        int activeMusicArrangement;
+        int nextMusicArrangement;
+        float musicTransitionElapsed;
+        bool musicTransitionStarted;
         AudioClip dashAudioClip;
         AudioClip playerPointAudioClip;
         AudioClip rivalPointAudioClip;
@@ -288,6 +295,7 @@ namespace FrutigerBadminton
 
         void Update()
         {
+            UpdateMusicTransition(Mathf.Min(Time.unscaledDeltaTime, .05f));
             Gamepad gamepad = Gamepad.current;
             if (!titleScreenActive && !isPaused && !upgradeDraftActive && !matchComplete
                 && (Input.GetKeyDown(KeyCode.F1) || (gamepad != null && gamepad.selectButton.wasPressedThisFrame)))
@@ -606,11 +614,20 @@ namespace FrutigerBadminton
 
             musicAudio = gameObject.AddComponent<AudioSource>();
             musicAudio.playOnAwake = false;
-            musicAudio.loop = true;
+            musicAudio.loop = false;
             musicAudio.spatialBlend = 0f;
             musicAudio.volume = musicVolume;
             musicAudio.dopplerLevel = 0f;
-            musicAudio.clip = CreateAeroMusicLoop();
+            musicTransitionAudio = gameObject.AddComponent<AudioSource>();
+            musicTransitionAudio.playOnAwake = false;
+            musicTransitionAudio.loop = false;
+            musicTransitionAudio.spatialBlend = 0f;
+            musicTransitionAudio.volume = 0f;
+            musicTransitionAudio.dopplerLevel = 0f;
+            musicArrangements[0] = CreateAeroMusicArrangement(0);
+            musicArrangements[1] = CreateAeroMusicArrangement(1);
+            musicArrangements[2] = CreateAeroMusicArrangement(2);
+            musicAudio.clip = musicArrangements[0];
             musicAudio.Play();
 
             shotAudioClips[(int)ShotStyle.Clear] = CreateTone("Aero clear chime", 720f, 510f, .22f, .16f);
@@ -626,9 +643,54 @@ namespace FrutigerBadminton
         {
             musicVolume = Mathf.Clamp01(volume);
             if (musicVolume > .001f) lastMusicVolume = musicVolume;
-            if (musicAudio) musicAudio.volume = musicVolume;
+            ApplyMusicMix();
             PlayerPrefs.SetFloat(MusicVolumePreference, musicVolume);
             PlayerPrefs.Save();
+        }
+
+        void UpdateMusicTransition(float deltaTime)
+        {
+            if (!musicAudio || musicArrangements.Length == 0) return;
+            if (!musicTransitionStarted)
+            {
+                if (!musicAudio.clip || musicAudio.time < musicAudio.clip.length - MusicCrossfadeDuration) return;
+                nextMusicArrangement = (activeMusicArrangement + 1) % musicArrangements.Length;
+                musicTransitionAudio.clip = musicArrangements[nextMusicArrangement];
+                musicTransitionAudio.time = 0f;
+                musicTransitionAudio.Play();
+                musicTransitionStarted = true;
+                musicTransitionElapsed = 0f;
+            }
+
+            musicTransitionElapsed = Mathf.Min(MusicCrossfadeDuration, musicTransitionElapsed + deltaTime);
+            ApplyMusicMix();
+            if (musicTransitionElapsed < MusicCrossfadeDuration) return;
+
+            musicAudio.Stop();
+            AudioSource finishedSource = musicAudio;
+            musicAudio = musicTransitionAudio;
+            musicTransitionAudio = finishedSource;
+            activeMusicArrangement = nextMusicArrangement;
+            musicTransitionStarted = false;
+            musicTransitionElapsed = 0f;
+            musicTransitionAudio.volume = 0f;
+            ApplyMusicMix();
+        }
+
+        void ApplyMusicMix()
+        {
+            if (!musicAudio) return;
+            if (!musicTransitionStarted)
+            {
+                musicAudio.volume = musicVolume;
+                if (musicTransitionAudio) musicTransitionAudio.volume = 0f;
+                return;
+            }
+
+            float blend = Mathf.Clamp01(musicTransitionElapsed / MusicCrossfadeDuration);
+            musicAudio.volume = musicVolume * Mathf.Cos(blend * Mathf.PI * .5f);
+            if (musicTransitionAudio)
+                musicTransitionAudio.volume = musicVolume * Mathf.Sin(blend * Mathf.PI * .5f);
         }
 
         void SetSfxVolume(float volume)
@@ -640,87 +702,135 @@ namespace FrutigerBadminton
             PlayerPrefs.Save();
         }
 
-        AudioClip CreateAeroMusicLoop()
+        AudioClip CreateAeroMusicArrangement(int arrangementIndex)
         {
             const int sampleRate = 22050;
-            const int beatsPerMinute = 112;
-            const int beatsPerLoop = 16;
-            float beatDuration = 60f / beatsPerMinute;
-            float loopDuration = beatsPerLoop * beatDuration;
-            int frameCount = Mathf.RoundToInt(sampleRate * loopDuration);
+            const int beatsPerArrangement = 64;
+            int[][] rootsByArrangement =
+            {
+                new[] { 50, 57, 53, 45, 48, 55, 50, 57 }, // Dm, Bb, F, C with a bright lift.
+                new[] { 53, 60, 55, 48, 50, 57, 53, 48 }, // F, C, G, C: glassy and buoyant.
+                new[] { 55, 62, 59, 48, 57, 50, 55, 48 }  // G, D, Bm, C: warm sunlit bounce.
+            };
+            int[][] voicingsByArrangement =
+            {
+                new[] { 0, 3, 7, 10 }, new[] { 0, 4, 7, 11 }, new[] { 0, 4, 7, 9 }, new[] { 0, 3, 7, 9 },
+                new[] { 0, 4, 7, 9 }, new[] { 0, 4, 7, 11 }, new[] { 0, 4, 7, 10 }, new[] { 0, 4, 7, 9 },
+                new[] { 0, 4, 7, 9 }, new[] { 0, 4, 7, 11 }, new[] { 0, 4, 7, 10 }, new[] { 0, 4, 7, 9 },
+                new[] { 0, 3, 7, 10 }, new[] { 0, 4, 7, 11 }, new[] { 0, 4, 7, 9 }, new[] { 0, 4, 7, 11 },
+                new[] { 0, 4, 7, 11 }, new[] { 0, 4, 7, 9 }, new[] { 0, 3, 7, 10 }, new[] { 0, 4, 7, 11 },
+                new[] { 0, 4, 7, 9 }, new[] { 0, 4, 7, 11 }, new[] { 0, 3, 7, 10 }, new[] { 0, 4, 7, 11 }
+            };
+            int[][] melodies =
+            {
+                new[] { 74, -1, 77, 81, -1, 79, 77, -1, 74, 77, 81, -1, 84, 81, 79, -1,
+                    76, -1, 79, 84, 86, -1, 84, 81, 79, 76, -1, 74, 77, -1, 74, -1 },
+                new[] { 77, 81, -1, 84, 86, -1, 84, 81, 79, -1, 84, 88, -1, 86, 84, -1,
+                    81, 84, 88, -1, 89, 88, -1, 84, 86, -1, 84, 81, 79, 81, -1, -1 },
+                new[] { 79, -1, 83, 86, 88, 86, -1, 83, 81, -1, 86, 91, 88, -1, 86, -1,
+                    83, 86, -1, 88, 91, 88, 86, -1, 83, -1, 81, 79, 81, 83, -1, -1 }
+            };
+            const int bpm = 112;
+            float beatDuration = 60f / bpm;
+            float arrangementDuration = beatsPerArrangement * beatDuration;
+            int frameCount = Mathf.RoundToInt(sampleRate * arrangementDuration);
             var samples = new float[frameCount * 2];
-            int[] chordRoots = { 48, 43, 45, 41 }; // C, G, Am, F: a bright, original four-bar cycle.
-            int[][] chordVoicings =
-            {
-                new[] { 0, 4, 7, 9 },
-                new[] { 0, 4, 7, 9 },
-                new[] { 0, 3, 7, 10 },
-                new[] { 0, 4, 7, 11 }
-            };
-            int[] melodyNotes =
-            {
-                72, -1, 76, 79, 81, -1, 79, 76,
-                74, -1, 79, 83, 81, 79, -1, 76,
-                76, 81, 84, -1, 83, 81, 79, -1,
-                72, 77, 81, 84, 81, 79, 77, -1
-            };
+            int[] chordRoots = rootsByArrangement[arrangementIndex];
+            int[] melodyNotes = melodies[arrangementIndex];
+            var frequencyByMidi = new float[128];
+            for (int note = 0; note < frequencyByMidi.Length; note++) frequencyByMidi[note] = MidiFrequency(note);
+            var padFrequencies = new float[chordRoots.Length, 4];
+            for (int bar = 0; bar < chordRoots.Length; bar++)
+                for (int voice = 0; voice < 4; voice++)
+                    padFrequencies[bar, voice] = frequencyByMidi[chordRoots[bar] + voicingsByArrangement[arrangementIndex * 8 + bar][voice] + 12];
+            float melodyBrightness = arrangementIndex == 1 ? .17f : arrangementIndex == 2 ? .145f : .155f;
+            float padBrightness = arrangementIndex == 2 ? .026f : .031f;
+            float arpeggioLevel = arrangementIndex == 0 ? .047f : arrangementIndex == 1 ? .064f : .055f;
 
             for (int frame = 0; frame < frameCount; frame++)
             {
                 float time = frame / (float)sampleRate;
                 float beatPosition = time / beatDuration;
-                int beat = Mathf.FloorToInt(beatPosition) % beatsPerLoop;
-                int bar = beat / 4;
+                int beat = Mathf.FloorToInt(beatPosition) % beatsPerArrangement;
+                int bar = (beat / 4) % chordRoots.Length;
+                int phrase = beat / 32;
                 float beatFraction = beatPosition - Mathf.Floor(beatPosition);
                 float barTime = beatPosition % 4f * beatDuration;
-                int eighth = Mathf.FloorToInt(beatPosition * 2f) % melodyNotes.Length;
+                int eighthAbsolute = Mathf.FloorToInt(beatPosition * 2f);
+                int eighth = eighthAbsolute % melodyNotes.Length;
                 float eighthDuration = beatDuration * .5f;
                 float eighthTime = (beatPosition * 2f - Mathf.Floor(beatPosition * 2f)) * eighthDuration;
-
-                float padEnvelope = Mathf.Min(Mathf.Clamp01(barTime / .12f), Mathf.Clamp01((4f * beatDuration - barTime) / .18f));
+                float padEnvelope = Mathf.Min(Mathf.Clamp01(barTime / .11f), Mathf.Clamp01((4f * beatDuration - barTime) / .16f));
                 float pad = 0f;
-                for (int voice = 0; voice < chordVoicings[bar].Length; voice++)
+                for (int voice = 0; voice < 4; voice++)
                 {
-                    float frequency = MidiFrequency(chordRoots[bar] + chordVoicings[bar][voice] + 12);
+                    float frequency = padFrequencies[bar, voice];
                     float phase = 2f * Mathf.PI * frequency * barTime;
-                    pad += (Mathf.Sin(phase) + .24f * Mathf.Sin(phase * 2f)) * .033f * padEnvelope;
+                    float shimmer = arrangementIndex == 1 ? .2f * Mathf.Sin(phase * 2.01f) : .16f * Mathf.Sin(phase * 2f);
+                    pad += (Mathf.Sin(phase) + shimmer) * padBrightness * padEnvelope;
                 }
 
                 int melodyNote = melodyNotes[eighth];
+                if (melodyNote >= 0 && phrase == 1 && eighth % 8 == 4) melodyNote += 12;
                 float melody = 0f;
                 if (melodyNote >= 0)
                 {
-                    float frequency = MidiFrequency(melodyNote);
-                    float envelope = Mathf.Clamp01(eighthTime / .009f) * Mathf.Exp(-eighthTime * 7.5f);
+                    float frequency = frequencyByMidi[melodyNote];
+                    float attack = Mathf.Clamp01(eighthTime / .008f);
+                    float decay = Mathf.Exp(-eighthTime * (arrangementIndex == 0 ? 5.5f : arrangementIndex == 1 ? 7.2f : 6.2f));
                     float phase = 2f * Mathf.PI * frequency * eighthTime;
-                    melody = (Mathf.Sin(phase) + .24f * Mathf.Sin(phase * 2f) + .06f * Mathf.Sin(phase * 3f)) * envelope * .14f;
+                    float overtone = arrangementIndex == 1 ? .27f * Mathf.Sin(phase * 2f) + .09f * Mathf.Sin(phase * 3f)
+                        : .2f * Mathf.Sin(phase * 2f) + .05f * Mathf.Sin(phase * 3f);
+                    melody = (Mathf.Sin(phase) + overtone) * attack * decay * melodyBrightness;
                 }
 
-                int bassNote = chordRoots[bar] - 12 + (beat % 4 == 2 ? 7 : 0);
-                float bassEnvelope = Mathf.Clamp01(beatFraction * beatDuration / .008f) * Mathf.Exp(-beatFraction * beatDuration * 5.5f);
-                float bassPhase = 2f * Mathf.PI * MidiFrequency(bassNote) * beatFraction * beatDuration;
-                float bass = (Mathf.Sin(bassPhase) + .18f * Mathf.Sin(bassPhase * 2f)) * bassEnvelope * .105f;
+                float bass = 0f;
+                if (beat % 4 == 0 || beat % 4 == 2)
+                {
+                    int bassNote = chordRoots[bar] - 12 + (beat % 4 == 2 ? 7 : 0);
+                    float bassTime = beatFraction * beatDuration;
+                    float bassEnvelope = Mathf.Clamp01(bassTime / .008f) * Mathf.Exp(-bassTime * 5.2f);
+                    float bassPhase = 2f * Mathf.PI * frequencyByMidi[bassNote] * bassTime;
+                    bass = (Mathf.Sin(bassPhase) + .14f * Mathf.Sin(bassPhase * 2f)) * bassEnvelope * .11f;
+                }
+
+                float arpeggio = 0f;
+                if (eighthAbsolute % 4 == (arrangementIndex == 2 ? 3 : 1))
+                {
+                    float arpeggioTime = eighthTime;
+                    int intervalIndex = (eighthAbsolute + arrangementIndex * 2) % 4;
+                    int arpNote = chordRoots[bar] + voicingsByArrangement[arrangementIndex * 8 + bar][intervalIndex] + (arrangementIndex == 2 ? 24 : 19);
+                    float arpPhase = 2f * Mathf.PI * frequencyByMidi[arpNote] * arpeggioTime;
+                    float arpEnvelope = Mathf.Clamp01(arpeggioTime / .006f) * Mathf.Exp(-arpeggioTime * (arrangementIndex == 1 ? 11f : 8f));
+                    float body = Mathf.Sin(arpPhase) + .32f * Mathf.Sin(arpPhase * 2f);
+                    if (arrangementIndex == 2) body += .12f * Mathf.Sin(arpPhase * 3f);
+                    arpeggio = body * arpEnvelope * arpeggioLevel;
+                }
 
                 float kick = 0f;
                 if (beat % 4 == 0)
                 {
-                    float pitchSweep = 82f * beatFraction - 18f * beatFraction * beatFraction;
+                    float pitchSweep = 88f * beatFraction - 20f * beatFraction * beatFraction;
                     float kickPhase = 2f * Mathf.PI * pitchSweep * beatDuration;
-                    kick = Mathf.Sin(kickPhase) * Mathf.Exp(-beatFraction * 27f) * .105f;
+                    kick = Mathf.Sin(kickPhase) * Mathf.Exp(-beatFraction * 25f) * .082f;
                 }
 
-                float hat = 0f;
-                if (eighth % 2 == 1)
-                    hat = NoiseSample(frame) * Mathf.Exp(-eighthTime * 52f) * .018f;
+                float percussion = 0f;
+                if (beat % 4 == 2)
+                    percussion = NoiseSample(frame + arrangementIndex * 177013) * Mathf.Exp(-beatFraction * 35f) * .014f;
+                if (eighthAbsolute % 2 == 1)
+                    percussion += NoiseSample(frame + arrangementIndex * 311009) * Mathf.Exp(-eighthTime * 56f) * .011f;
 
-                float loopEdge = Mathf.Min(Mathf.Clamp01(time / .025f), Mathf.Clamp01((loopDuration - time) / .025f));
-                float center = (pad + melody + bass + kick + hat) * loopEdge;
-                float pan = (bar % 2 == 0 ? .015f : -.015f) + melody * .05f;
-                samples[frame * 2] = Mathf.Clamp(center + pan, -.95f, .95f);
-                samples[frame * 2 + 1] = Mathf.Clamp(center - pan, -.95f, .95f);
+                float edge = Mathf.Min(Mathf.Clamp01(time / .025f), Mathf.Clamp01((arrangementDuration - time) / .025f));
+                float center = (pad + bass + kick + percussion) * edge;
+                float melodyPan = ((eighth % 6) - 2.5f) * .012f;
+                float arpeggioPan = (eighth % 2 == 0 ? .035f : -.035f);
+                samples[frame * 2] = Mathf.Clamp(center + (melody + arpeggio) * edge + melody * melodyPan + arpeggio * arpeggioPan, -.9f, .9f);
+                samples[frame * 2 + 1] = Mathf.Clamp(center + (melody + arpeggio) * edge - melody * melodyPan - arpeggio * arpeggioPan, -.9f, .9f);
             }
 
-            AudioClip clip = AudioClip.Create("Cloudline rally loop", frameCount, 2, sampleRate, false);
+            string[] arrangementNames = { "Lagoon Carousel", "Canopy Bells", "Sunlit Rally" };
+            AudioClip clip = AudioClip.Create("Frutiger " + arrangementNames[arrangementIndex], frameCount, 2, sampleRate, false);
             clip.SetData(samples, 0);
             ownedAudioClips.Add(clip);
             return clip;
