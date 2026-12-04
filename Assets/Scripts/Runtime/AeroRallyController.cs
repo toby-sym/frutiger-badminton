@@ -17,7 +17,7 @@ namespace FrutigerBadminton
         const int UpgradeScoreInterval = 3;
         const int MaxUpgradeLevel = 5;
         const float CameraShakeDuration = .18f;
-        const float ShotInputBufferDuration = .32f;
+        const float ShotInputBufferDuration = .45f;
         const float DefaultMusicVolume = .32f;
         const float DefaultSfxVolume = .9f;
         const string MusicVolumePreference = "Frutiger.MusicVolume";
