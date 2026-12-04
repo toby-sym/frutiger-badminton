@@ -16,6 +16,10 @@ on:
         type: boolean
         required: true
         default: false
+      changes:
+        description: User-facing changes and fixes since the preceding beta (required for beta.2+)
+        type: string
+        required: false
 
 permissions:
   actions: read
@@ -40,12 +44,20 @@ jobs:
         shell: pwsh
         env:
           BETA_TAG: ${{ inputs.version }}
+          BETA_CHANGES: ${{ inputs.changes }}
           SOURCE_SHA: ${{ inputs.main_sha }}
           GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = 'Stop'
           if ($env:GITHUB_REF -ne 'refs/heads/main') { throw 'Dispatch this workflow from main.' }
           if ($env:BETA_TAG -cnotmatch '^v0\.1\.0-beta\.[1-9][0-9]*$') { throw 'Version must be an unused v0.1.0-beta.N tag.' }
+          $betaNumber = [int]([regex]::Match($env:BETA_TAG, 'beta\.([1-9][0-9]*)$').Groups[1].Value)
+          if ($betaNumber -gt 1) {
+            if ([string]::IsNullOrWhiteSpace($env:BETA_CHANGES)) { throw 'For beta.2 and later, describe user-facing changes and fixes since the preceding beta.' }
+            $previousTag = "v0.1.0-beta.$($betaNumber - 1)"
+            $previousRelease = gh api "repos/$env:GITHUB_REPOSITORY/releases/tags/$previousTag" | ConvertFrom-Json
+            if ($LASTEXITCODE -ne 0 -or -not $previousRelease.prerelease) { throw "The preceding prerelease $previousTag must exist before publishing this beta." }
+          }
           if ($env:SOURCE_SHA -cnotmatch '^[0-9a-f]{40}$') { throw 'main_sha must be a full lowercase 40-character commit SHA.' }
           if ((git rev-parse HEAD).Trim() -ne $env:SOURCE_SHA) { throw 'The checkout does not match the requested main SHA.' }
 
@@ -128,6 +140,7 @@ jobs:
         env:
           BETA_TAG: ${{ steps.validate.outputs.tag }}
           BETA_VERSION: ${{ steps.validate.outputs.version }}
+          BETA_CHANGES: ${{ inputs.changes }}
           SOURCE_SHA: ${{ steps.validate.outputs.source_sha }}
           BUILD_OUTPUT: build/StandaloneWindows64/FrutigerBadminton
         run: |
@@ -144,7 +157,7 @@ jobs:
           }
           $buildDetails | ConvertTo-Json | Set-Content -LiteralPath $embeddedManifest -Encoding utf8
 
-          $archive = "artifacts/FrutigerBadminton-$env:BETA_TAG-Windows-x64.zip"
+          $archive = "artifacts/Frutiger-Badminton-$env:BETA_TAG-Windows-x64.zip"
           ./scripts/build-windows.ps1 -PackageOnly -OutputDirectory $outputDirectory -ArchivePath $archive
           $archivePath = [System.IO.Path]::GetFullPath((Join-Path (Get-Location) $archive))
           $archiveHash = (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -170,14 +183,43 @@ jobs:
             workflow_run = $env:GITHUB_RUN_ID
           } | ConvertTo-Json | Set-Content -LiteralPath $manifestPath -Encoding utf8
           $notesPath = 'artifacts/beta-release-notes.md'
-          @(
-            "Frutiger Badminton $env:BETA_TAG is an offline Windows x64 beta candidate.",
+          $releaseNotes = @(
+            "# Frutiger Badminton $env:BETA_TAG",
             '',
-            "Source main commit: $env:SOURCE_SHA",
+            'The first offline Windows x64 beta for Toby’s playtest.',
+            '',
+            '## Included',
+            '- Play singles or authentic 2v2 doubles with doubles formations and court coverage.',
+            '- Choose Relaxed, Club, or Elite with readable pace indicators and gradual rival adjustments.',
+            '- Use distinct clear, drop, drive, and smash shots with matching flight paths and feedback.',
+            '- Explore refreshed Frutiger Aero menus, onboarding, a pause guide, and a quieter rally HUD.',
+            '- Play with keyboard and mouse, or use the implemented gamepad navigation and rally prompts.',
+            '- Hear three original layered music arrangements with separate music and sound-effect controls.',
+            '- Download the portable Windows x64 player ZIP below.',
+            '',
+            '## Playtest notes',
+            'Please report rally timing and balance, doubles coverage and scoring, controller feel, 720p/1080p readability, and soundtrack variety, transitions, and volume before stable promotion.',
+            '',
             "Windows player ZIP SHA-256: $archiveHash",
-            '',
-            'Please report gameplay, controller, display, and audio findings before stable promotion.'
-          ) | Set-Content -LiteralPath $notesPath -Encoding utf8
+            'The attached manifest records the exact source commit and package provenance.'
+          )
+          if ($env:BETA_TAG -ne 'v0.1.0-beta.1') {
+            $changeLines = @($env:BETA_CHANGES -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+            $releaseNotes = @(
+              "# Frutiger Badminton $env:BETA_TAG",
+              '',
+              'Changes and fixes since the preceding beta:',
+              ''
+            ) + @($changeLines | ForEach-Object { "- $_" }) + @(
+              '',
+              '## Playtest notes',
+              'Please report rally timing and balance, doubles coverage and scoring, controller feel, 720p/1080p readability, and soundtrack variety, transitions, and volume before stable promotion.',
+              '',
+              "Windows player ZIP SHA-256: $archiveHash",
+              'The attached manifest records the exact source commit and package provenance.'
+            )
+          }
+          $releaseNotes | Set-Content -LiteralPath $notesPath -Encoding utf8
           "archive=$archivePath" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           "manifest=$manifestPath" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           "notes=$notesPath" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
@@ -186,7 +228,7 @@ jobs:
       - name: Upload Windows beta candidate artifact
         uses: actions/upload-artifact@v4
         with:
-          name: windows-beta-${{ steps.validate.outputs.tag }}-${{ steps.validate.outputs.source_sha }}
+          name: Frutiger-Badminton-${{ steps.validate.outputs.tag }}-Windows-x64
           path: |
             ${{ steps.package.outputs.archive }}
             ${{ steps.package.outputs.manifest }}

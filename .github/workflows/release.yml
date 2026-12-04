@@ -61,7 +61,7 @@ jobs:
           }
           $betaAssetsDirectory = Join-Path $env:RUNNER_TEMP 'frutiger-approved-beta'
           New-Item -ItemType Directory -Force -Path $betaAssetsDirectory | Out-Null
-          gh release download $env:APPROVED_BETA_TAG --repo $env:GITHUB_REPOSITORY --pattern 'windows-beta-manifest.json' --pattern "FrutigerBadminton-$env:APPROVED_BETA_TAG-Windows-x64.zip" --dir $betaAssetsDirectory
+          gh release download $env:APPROVED_BETA_TAG --repo $env:GITHUB_REPOSITORY --pattern 'windows-beta-manifest.json' --pattern "Frutiger-Badminton-$env:APPROVED_BETA_TAG-Windows-x64.zip" --dir $betaAssetsDirectory
           if ($LASTEXITCODE -ne 0) { throw 'Could not retrieve the approved beta ZIP and manifest.' }
           $betaManifest = Get-Content -LiteralPath (Join-Path $betaAssetsDirectory 'windows-beta-manifest.json') -Raw | ConvertFrom-Json
           $betaArchive = Join-Path $betaAssetsDirectory $betaManifest.archive
