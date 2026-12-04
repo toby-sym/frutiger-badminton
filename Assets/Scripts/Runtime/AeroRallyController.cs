@@ -17,7 +17,7 @@ namespace FrutigerBadminton
         const int UpgradeScoreInterval = 3;
         const int MaxUpgradeLevel = 5;
         const float CameraShakeDuration = .18f;
-        const float ShotInputBufferDuration = .45f;
+        const float ShotInputBufferDuration = .6f;
         const float RelaxedShotInputBufferDuration = .7f;
         const float RelaxedHitReachBonus = .35f;
         const float DefaultMusicVolume = .32f;
@@ -2533,7 +2533,7 @@ namespace FrutigerBadminton
                 GUI.color = new Color(.69f, .92f, .95f);
                 string difficultyHint = matchDifficulty == MatchDifficulty.Relaxed
                     ? "RELAXED AI  ·  WIDER HIT ZONE  ·  0.7S SHOT BUFFER"
-                    : "AI STARTS " + matchDifficulty.ToString().ToUpperInvariant() + "  ·  CHANGE IN MATCH SETUP";
+                    : matchDifficulty.ToString().ToUpperInvariant() + " AI  ·  0.6S SHOT BUFFER";
                 GUI.Label(new Rect(mainPanel.x + 40f, top + 484f, mainWidth - 80f, 20f), difficultyHint, hintStyle);
                 if (DrawTitleButton(new Rect(mainPanel.x + 36f, top + 504f, mainWidth - 72f, 50f), "BACK TO MENU", true))
                 {
