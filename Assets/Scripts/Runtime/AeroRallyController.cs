@@ -30,7 +30,7 @@ namespace FrutigerBadminton
         const string SfxVolumePreference = "Frutiger.SfxVolume";
         static readonly int[] MatchPointTargets = { 11, 15, 21 };
         static readonly Rect ControlsPanelRect = new Rect(16f, 16f, 320f, 360f);
-        static readonly Rect CompactControlsPanelRect = new Rect(16f, 16f, 260f, 176f);
+        static readonly Rect CompactControlsPanelRect = new Rect(16f, 16f, 300f, 138f);
         static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         static readonly int ColorId = Shader.PropertyToID("_Color");
         static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
@@ -2524,31 +2524,25 @@ namespace FrutigerBadminton
         {
             DrawGlassPanel(CompactControlsPanelRect, new Color(.035f, .19f, .25f, .94f), new Color(.01f, .065f, .12f, .95f));
             GUI.color = new Color(.49f, 1f, .94f);
-            GUI.Label(new Rect(28f, 22f, 236f, 24f), "FRUTIGER BADMINTON", labelStyle);
+            GUI.Label(new Rect(28f, 20f, 276f, 22f), "RALLY", titleEyebrowStyle);
             GUI.color = RallyGuidanceColor();
-            GUI.Label(new Rect(28f, 46f, 236f, 20f), RallyGuidance(true), hintStyle);
-            DrawShotBufferMeter(new Rect(28f, 66f, 236f, 5f));
-            DrawShotControlRow(28f, 72f, 236f,
+            GUI.Label(new Rect(28f, 40f, 276f, 23f), RallyGuidance(true), labelStyle);
+            DrawShotBufferMeter(new Rect(28f, 64f, 276f, 4f));
+            DrawShotControlRow(28f, 72f, 276f,
                 controllerConnected ? "LB clear" : "Q/LMB clear", ShotStyle.Clear,
                 controllerConnected ? "X drop" : "E/RMB drop", ShotStyle.Drop);
-            DrawShotControlRow(28f, 92f, 236f,
+            DrawShotControlRow(28f, 91f, 276f,
                 controllerConnected ? "B drive" : "F drive", ShotStyle.Drive,
                 controllerConnected ? "Y smash" : "R smash", ShotStyle.Smash);
             GUI.color = new Color(.68f, .89f, .93f);
-            GUI.Label(new Rect(28f, 114f, 236f, 20f),
-                controllerConnected ? "STICK MOVE · A JUMP" : "WASD MOVE · SPACE JUMP", hintStyle);
-            GUI.color = new Color(.78f, .95f, .97f);
-            float dashDuration = Mathf.Max(.55f, 1.05f - upgradeLevels[(int)SoloUpgrade.TurboDash] * .1f);
-            float dashReady = 1f - Mathf.Clamp01(dashCooldown / dashDuration);
-            GUI.Label(new Rect(28f, 136f, 236f, 20f),
-                (controllerConnected ? "RB" : "SHIFT") + "  AERO DASH  " + (dashCooldown <= 0f ? "READY" : "RECHARGING"), hintStyle);
-            GUI.color = new Color(.04f, .18f, .23f, .95f);
-            GUI.DrawTexture(new Rect(28f, 157f, 236f, 5f), Texture2D.whiteTexture);
-            GUI.color = Color.Lerp(new Color(1f, .56f, .53f), new Color(.3f, 1f, .82f), dashReady);
-            GUI.DrawTexture(new Rect(28f, 157f, 236f * dashReady, 5f), Texture2D.whiteTexture);
-            GUI.color = new Color(.68f, .89f, .93f);
-            GUI.Label(new Rect(28f, 168f, 236f, 20f), controllerConnected
-                ? "SELECT CONTROLS · START PAUSE" : "F1 CONTROLS · ESC PAUSE", hintStyle);
+            GUI.Label(new Rect(28f, 111f, 276f, 18f), controllerConnected
+                ? "STICK MOVE · A JUMP · RB DASH"
+                : "WASD MOVE · SPACE JUMP · SHIFT DASH", hintStyle);
+            bool dashReady = dashCooldown <= 0f;
+            GUI.color = dashReady ? new Color(.58f, 1f, .84f) : new Color(.94f, .79f, .68f);
+            string dashCue = (controllerConnected ? "RB " : "SHIFT ") + (dashReady ? "READY" : "CHARGING")
+                + (controllerConnected ? " · SELECT GUIDE · START PAUSE" : " · F1 GUIDE · ESC PAUSE");
+            GUI.Label(new Rect(28f, 129f, 276f, 18f), dashCue, hintStyle);
             GUI.color = Color.white;
         }
 
@@ -2708,11 +2702,11 @@ namespace FrutigerBadminton
                     GUI.Label(new Rect(mainPanel.x + 40f, top + 277f + i * 26f, mainWidth - 80f, 25f), controls[i], labelStyle);
                 }
                 GUI.color = new Color(.69f, .92f, .95f);
-                string difficultyHint = matchDifficulty == MatchDifficulty.Relaxed
-                    ? "RELAXED AI  ·  WIDER HIT ZONE  ·  0.7S SHOT BUFFER"
-                    : matchDifficulty.ToString().ToUpperInvariant() + " AI  ·  0.6S SHOT BUFFER";
-                GUI.Label(new Rect(mainPanel.x + 40f, top + 484f, mainWidth - 80f, 20f), difficultyHint, hintStyle);
-                if (DrawTitleButton(new Rect(mainPanel.x + 36f, top + 504f, mainWidth - 72f, 50f), "BACK TO MENU", true))
+                GUI.Label(new Rect(mainPanel.x + 40f, top + 484f, mainWidth - 80f, 20f),
+                    "FIRST TO " + pointsToWin + "  ·  WIN BY TWO", hintStyle);
+                GUI.Label(new Rect(mainPanel.x + 40f, top + 504f, mainWidth - 80f, 20f),
+                    "RALLY WINNER SERVES  ·  ODD LEFT  ·  EVEN RIGHT", hintStyle);
+                if (DrawTitleButton(new Rect(mainPanel.x + 36f, top + 532f, mainWidth - 72f, 44f), "BACK TO MENU", true))
                 {
                     titleMenuPage = TitleMenuPage.Home;
                     titleMenuSelection = 0;
@@ -2779,25 +2773,31 @@ namespace FrutigerBadminton
             GUI.color = new Color(.27f, .7f, .78f, .72f);
             GUI.DrawTexture(new Rect(sidePanel.x + 30f, top + 192f, sideWidth - 60f, 1f), Texture2D.whiteTexture);
 
-            string[] features =
+            GUI.color = new Color(.64f, .9f, .94f);
+            GUI.Label(new Rect(sidePanel.x + 32f, top + 220f, sideWidth - 64f, 30f),
+                IsSingles ? "YOU VS ONE RIVAL" : "YOU + PARTNER VS A PAIR", labelStyle);
+
+            GUI.color = new Color(.48f, 1f, .94f);
+            GUI.Label(new Rect(sidePanel.x + 32f, top + 282f, sideWidth - 64f, 20f), "RIVAL PACE", titleEyebrowStyle);
+            GUI.color = Color.white;
+            string pace = matchDifficulty == MatchDifficulty.Relaxed ? "SLOW" : matchDifficulty == MatchDifficulty.Elite ? "FAST" : "BALANCED";
+            GUI.Label(new Rect(sidePanel.x + 32f, top + 308f, sideWidth - 64f, 34f),
+                matchDifficulty.ToString().ToUpperInvariant() + "  ·  " + pace, titleSubtitleStyle);
+            int speedLevel = (int)matchDifficulty + 1;
+            float pipGap = 8f;
+            float pipWidth = Mathf.Min(34f, (sideWidth - 64f - pipGap * 2f) / 3f);
+            for (int i = 0; i < 3; i++)
             {
-                IsSingles ? "YOU VS ONE AI OPPONENT" : "YOU + ONE AI PARTNER VS A PAIR",
-                "AI LEVEL  ·  " + matchDifficulty.ToString().ToUpperInvariant(),
-                "RALLY WINNER SERVES NEXT",
-                "ODD  ·  LEFT SERVE     EVEN  ·  RIGHT"
-            };
-            for (int i = 0; i < features.Length; i++)
-            {
-                GUI.color = new Color(.64f, .9f, .94f);
-                GUI.Label(new Rect(sidePanel.x + 32f, top + 220f + i * 45f, sideWidth - 64f, 30f), features[i], labelStyle);
+                GUI.color = i < speedLevel ? new Color(.42f, 1f, .88f, .98f) : new Color(.3f, .62f, .67f, .42f);
+                GUI.DrawTexture(new Rect(sidePanel.x + 32f + i * (pipWidth + pipGap), top + 350f, pipWidth, 6f), Texture2D.whiteTexture);
             }
 
             GUI.color = new Color(.11f, .41f, .5f, .88f);
-            GUI.Box(new Rect(sidePanel.x + 28f, top + panelHeight - 116f, sideWidth - 56f, 72f), GUIContent.none);
+            GUI.Box(new Rect(sidePanel.x + 28f, top + panelHeight - 104f, sideWidth - 56f, 60f), GUIContent.none);
             GUI.color = new Color(.49f, 1f, .94f);
-            GUI.Label(new Rect(sidePanel.x + 38f, top + panelHeight - 103f, sideWidth - 76f, 24f), "FIRST TO " + pointsToWin + "  ·  WIN BY 2", titleEyebrowStyle);
+            GUI.Label(new Rect(sidePanel.x + 38f, top + panelHeight - 94f, sideWidth - 76f, 24f), "FIRST TO " + pointsToWin, titleEyebrowStyle);
             GUI.color = new Color(.8f, .93f, .96f);
-            GUI.Label(new Rect(sidePanel.x + 38f, top + panelHeight - 77f, sideWidth - 76f, 24f), "Game point cap " + GetMatchScoreCap(), titleBodyStyle);
+            GUI.Label(new Rect(sidePanel.x + 38f, top + panelHeight - 68f, sideWidth - 76f, 24f), "WIN BY TWO", titleBodyStyle);
 
             GUI.color = new Color(.61f, .82f, .87f);
             GUI.Label(new Rect(left, top - 28f, panelWidth, 22f), "FRUTIGER BADMINTON   /   ABOVE THE CLOUDS", hintStyle);
@@ -2831,8 +2831,26 @@ namespace FrutigerBadminton
 
         bool DrawTitleButton(Rect rect, string label, bool selected)
         {
-            GUI.color = selected ? new Color(.43f, .98f, .91f, .98f) : new Color(.055f, .25f, .33f, .96f);
+            bool hovered = rect.Contains(Event.current.mousePosition);
+            bool focused = selected || hovered;
+            float pulse = .5f + .5f * Mathf.Sin(Time.unscaledTime * 3.6f);
+            if (Event.current.type == EventType.Repaint && focused)
+            {
+                GUI.color = new Color(.32f, .97f, .91f, selected ? .18f + pulse * .12f : .1f);
+                GUI.DrawTexture(new Rect(rect.x - 3f, rect.y - 3f, rect.width + 6f, rect.height + 6f), Texture2D.whiteTexture);
+            }
+            GUI.color = selected
+                ? Color.Lerp(new Color(.32f, .82f, .82f, .98f), new Color(.55f, 1f, .94f, 1f), pulse * .42f)
+                : hovered ? new Color(.12f, .39f, .46f, .98f) : new Color(.055f, .25f, .33f, .96f);
             GUI.DrawTexture(rect, Texture2D.whiteTexture);
+            if (Event.current.type == EventType.Repaint && focused)
+            {
+                GUI.color = new Color(.88f, 1f, .98f, selected ? .58f + pulse * .32f : .62f);
+                GUI.DrawTexture(new Rect(rect.x, rect.y, rect.width, 2f), Texture2D.whiteTexture);
+                GUI.DrawTexture(new Rect(rect.x, rect.yMax - 2f, rect.width, 2f), Texture2D.whiteTexture);
+                GUI.DrawTexture(new Rect(rect.x, rect.y, 2f, rect.height), Texture2D.whiteTexture);
+                GUI.DrawTexture(new Rect(rect.xMax - 2f, rect.y, 2f, rect.height), Texture2D.whiteTexture);
+            }
             GUI.color = Color.white;
             titleButtonStyle.normal.background = null;
             titleButtonStyle.hover.background = null;
@@ -2904,8 +2922,19 @@ namespace FrutigerBadminton
 
         bool DrawSelectedMenuButton(Rect rect, string label, bool selected)
         {
+            bool hovered = rect.Contains(Event.current.mousePosition);
+            bool focused = selected || hovered;
+            float pulse = .5f + .5f * Mathf.Sin(Time.unscaledTime * 3.6f);
+            if (Event.current.type == EventType.Repaint && focused)
+            {
+                GUI.color = new Color(.32f, .97f, .91f, selected ? .18f + pulse * .12f : .1f);
+                GUI.DrawTexture(new Rect(rect.x - 3f, rect.y - 3f, rect.width + 6f, rect.height + 6f), Texture2D.whiteTexture);
+                GUI.color = Color.white;
+            }
             Color previousBackground = GUI.backgroundColor;
-            GUI.backgroundColor = selected ? new Color(.28f, .88f, .8f) : new Color(.1f, .33f, .4f);
+            GUI.backgroundColor = selected
+                ? Color.Lerp(new Color(.2f, .68f, .65f), new Color(.38f, .98f, .89f), pulse * .42f)
+                : hovered ? new Color(.16f, .48f, .53f) : new Color(.1f, .33f, .4f);
             bool clicked = GUI.Button(rect, label, upgradeButtonStyle);
             GUI.backgroundColor = previousBackground;
             return clicked;
