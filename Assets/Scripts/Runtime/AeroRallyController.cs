@@ -18,6 +18,7 @@ namespace FrutigerBadminton
         const int MaxUpgradeLevel = 5;
         const float CameraShakeDuration = .18f;
         const float ShotInputBufferDuration = .45f;
+        const float RelaxedShotInputBufferDuration = .7f;
         const float RelaxedHitReachBonus = .35f;
         const float DefaultMusicVolume = .32f;
         const float DefaultSfxVolume = .9f;
@@ -181,6 +182,8 @@ namespace FrutigerBadminton
 
         bool IsSingles => matchMode == MatchMode.Singles;
         float ActiveHalfWidth => IsSingles ? SinglesHalfWidth : CourtHalfWidth;
+        float ActiveShotInputBufferDuration => matchDifficulty == MatchDifficulty.Relaxed
+            ? RelaxedShotInputBufferDuration : ShotInputBufferDuration;
         float RivalReactionDelay => matchDifficulty == MatchDifficulty.Relaxed ? .56f
             : matchDifficulty == MatchDifficulty.Elite ? .14f : .3f;
         float RivalMoveSpeed => matchDifficulty == MatchDifficulty.Relaxed ? 3.55f
@@ -346,7 +349,7 @@ namespace FrutigerBadminton
                 {
                     bufferedShotStyle = CurrentShotStyle();
                     shotInputBuffered = true;
-                    shotInputBufferRemaining = ShotInputBufferDuration;
+                    shotInputBufferRemaining = ActiveShotInputBufferDuration;
                 }
                 if (shotInputBuffered)
                 {
@@ -2466,7 +2469,7 @@ namespace FrutigerBadminton
                 }
                 GUI.color = new Color(.69f, .92f, .95f);
                 string difficultyHint = matchDifficulty == MatchDifficulty.Relaxed
-                    ? "RELAXED AI  ·  WIDER HIT ZONE  ·  CHANGE IN MATCH SETUP"
+                    ? "RELAXED AI  ·  WIDER HIT ZONE  ·  0.7S SHOT BUFFER"
                     : "AI STARTS " + matchDifficulty.ToString().ToUpperInvariant() + "  ·  CHANGE IN MATCH SETUP";
                 GUI.Label(new Rect(mainPanel.x + 40f, top + 484f, mainWidth - 80f, 20f), difficultyHint, hintStyle);
                 if (DrawTitleButton(new Rect(mainPanel.x + 36f, top + 504f, mainWidth - 72f, 50f), "BACK TO MENU", true))
