@@ -2255,7 +2255,7 @@ namespace FrutigerBadminton
             {
                 string direction = BufferedReturnDirection();
                 if (direction == "HOLD")
-                    return compact ? "SMASH IN · HOLD" : "SMASH INBOUND  ·  Brace at the ring";
+                    return compact ? "SMASH IN · HOLD · TAP SHOT" : "SMASH INBOUND  ·  Hold, tap a shot";
 
                 return compact ? "SMASH IN · GO " + direction : "SMASH INBOUND  ·  Move " + direction + " to the ring";
             }
@@ -2266,7 +2266,7 @@ namespace FrutigerBadminton
             if (assignedFriendlyReceiver) return compact ? "TEAMMATE" : "TEAMMATE COVERING  ·  Be ready";
             string returnDirection = BufferedReturnDirection();
             if (returnDirection == "HOLD")
-                return compact ? "HOLD · WATCH" : "HOLD POSITION  ·  Track the shuttle";
+                return compact ? "HOLD · TAP SHOT" : "HOLD POSITION  ·  Buffer a shot";
 
             string returnMovement = compact ? "GO " + returnDirection : "MOVE " + returnDirection;
             return compact ? returnMovement + " · RETURN" : returnMovement + " · Reach the ring";

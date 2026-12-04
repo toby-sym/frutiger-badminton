@@ -201,7 +201,7 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
     if grep -q "return" <<< "$hud_text" && ! grep -qE "clear[[:space:]-]*ready" <<< "$hud_text"; then
       shot_buffer_active=0
     fi
-    if grep -qE "return|smash[[:space:]-]*in|hit[[:space:]]*now|hold.*watch|(go|move)[[:space:]]*(left|right|in|back)" <<< "$hud_text"; then
+    if grep -qE "return|smash[[:space:]-]*in|hit[[:space:]]*now|hold.*(watch|tap|buffer)|(go|move)[[:space:]]*(left|right|in|back)" <<< "$hud_text"; then
       if (( incoming_flight_active == 0 )); then
         incoming_flight_active=1
         shot_buffer_active=0
