@@ -63,20 +63,23 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
   import -window "$window" "$capture_dir/match-setup-quick11-1280x720.png"
   xdotool windowsize "$window" 1920 1080
   sleep 2
-  # Preserve the quick-11 setup images above, then use Elite and first-to-21
-  # for the live rally so high rival contacts can expose the smash warning.
+  # Capture text and pace pips for each difficulty at 1080p and 720p.
   xdotool key Up
   sleep .5
-  xdotool key Right
-  sleep .5
-  xdotool key Right
-  sleep 1
-  import -window root "$capture_dir/match-setup-elite-11.png"
-  xdotool windowsize "$window" 1280 720
-  sleep 1
-  import -window "$window" "$capture_dir/match-setup-elite-11-1280x720.png"
-  xdotool windowsize "$window" 1920 1080
-  sleep 1
+  for level in relaxed club elite; do
+    sleep .5
+    import -window root "$capture_dir/match-setup-${level}-11-1920x1080.png"
+    xdotool windowsize "$window" 1280 720
+    sleep 1
+    import -window "$window" "$capture_dir/match-setup-${level}-11-1280x720.png"
+    if [[ "$level" == elite ]]; then
+      cp "$capture_dir/match-setup-elite-11-1920x1080.png" "$capture_dir/match-setup-elite-11.png"
+    fi
+    xdotool windowsize "$window" 1920 1080
+    sleep .5
+    if [[ "$level" != elite ]]; then xdotool key Right; fi
+  done
+  # Preserve the quick-11 setup and compare Elite at the full match target.
   xdotool key Down
   sleep .5
   xdotool key Right
