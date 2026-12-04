@@ -1334,7 +1334,7 @@ namespace FrutigerBadminton
             AeroHitEffect.Spawn(start, ShotTint(style), style == ShotStyle.Smash ? 1.55f : style == ShotStyle.Drive ? 1.08f : .95f);
             PlayShotAudio(style);
             float duration = style == ShotStyle.Drop ? Random.Range(1.62f, 1.74f)
-                           : style == ShotStyle.Smash ? .78f
+                           : style == ShotStyle.Smash ? 1f
                            : style == ShotStyle.Drive ? Random.Range(1.27f, 1.36f)
                            : Random.Range(1.42f, 1.54f);
             Launch(start, target, duration, true, false, style);
