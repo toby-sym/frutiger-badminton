@@ -1,0 +1,224 @@
+name: Beta Windows player
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Immutable beta tag to create (for example v0.1.0-beta.1)
+        type: string
+        required: true
+      main_sha:
+        description: Exact main commit with a successful Windows development build
+        type: string
+        required: true
+      publish:
+        description: Create the GitHub prerelease after the pinned build is verified
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: beta-${{ inputs.version }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build pinned Windows beta candidate
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ inputs.main_sha }}
+
+      - name: Validate main commit and beta tag
+        id: validate
+        shell: pwsh
+        env:
+          BETA_TAG: ${{ inputs.version }}
+          SOURCE_SHA: ${{ inputs.main_sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:GITHUB_REF -ne 'refs/heads/main') { throw 'Dispatch this workflow from main.' }
+          if ($env:BETA_TAG -cnotmatch '^v0\.1\.0-beta\.[1-9][0-9]*$') { throw 'Version must be an unused v0.1.0-beta.N tag.' }
+          if ($env:SOURCE_SHA -cnotmatch '^[0-9a-f]{40}$') { throw 'main_sha must be a full lowercase 40-character commit SHA.' }
+          if ((git rev-parse HEAD).Trim() -ne $env:SOURCE_SHA) { throw 'The checkout does not match the requested main SHA.' }
+
+          git fetch origin main --tags
+          if ($LASTEXITCODE -ne 0) { throw 'Could not fetch main and tags.' }
+          git merge-base --is-ancestor $env:SOURCE_SHA origin/main
+          if ($LASTEXITCODE -ne 0) { throw 'The requested commit is not contained in origin/main.' }
+
+          $tagRef = git ls-remote --refs origin "refs/tags/$env:BETA_TAG"
+          if ($LASTEXITCODE -ne 0) { throw 'Could not check remote beta tags.' }
+          if ($tagRef) { throw "The immutable tag $env:BETA_TAG already exists; choose the next beta number." }
+
+          $runs = gh api "repos/$env:GITHUB_REPOSITORY/actions/workflows/windows-development.yml/runs?head_sha=$env:SOURCE_SHA&per_page=100" | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0) { throw 'Could not verify the Windows development build.' }
+          $verifiedBuild = @($runs.workflow_runs | Where-Object {
+            $_.head_sha -eq $env:SOURCE_SHA -and $_.head_branch -eq 'main' -and $_.event -eq 'push' -and $_.conclusion -eq 'success'
+          })
+          if ($verifiedBuild.Count -eq 0) { throw 'A successful Windows development build for this exact SHA is required.' }
+
+          $releaseVersion = $env:BETA_TAG.Substring(1)
+          "tag=$env:BETA_TAG" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "version=$releaseVersion" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "source_sha=$env:SOURCE_SHA" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Check offline beta checklist before publishing
+        if: ${{ inputs.publish }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $plan = Get-Content 'DEVELOPMENT_PLAN.md' -Raw
+          $start = $plan.IndexOf('## Offline v0.1.0 beta checklist', [System.StringComparison]::Ordinal)
+          $end = $plan.IndexOf('Post-stable backlog:', $start, [System.StringComparison]::Ordinal)
+          if ($start -lt 0 -or $end -lt 0) { throw 'The offline beta checklist markers were not found.' }
+          $checklist = $plan.Substring($start, $end - $start)
+          $pending = [regex]::Matches($checklist, '(?m)^\s*-\s*\[\s\]\s+')
+          if ($pending.Count -gt 0) { throw "The offline beta checklist still has $($pending.Count) unchecked item(s). Build with publish=false while work continues." }
+
+      - name: Cache Unity Library
+        uses: actions/cache@v4
+        with:
+          path: Library
+          key: UnityLibrary-${{ runner.os }}-StandaloneWindows64-beta-${{ hashFiles('Packages/manifest.json', 'Packages/packages-lock.json', 'ProjectSettings/ProjectVersion.txt', 'ProjectSettings/ProjectSettings.asset') }}
+
+      - name: Wait for Docker
+        shell: pwsh
+        run: |
+          $maxRetries = 10
+          for ($i = 0; $i -lt $maxRetries; $i++) {
+            $service = Get-Service docker -ErrorAction SilentlyContinue
+            if ($service -and $service.Status -eq 'Running') {
+              docker version 2>$null
+              if ($LASTEXITCODE -eq 0) { exit 0 }
+            }
+            if ($service -and $service.Status -eq 'Stopped') {
+              Start-Service docker -ErrorAction SilentlyContinue
+            }
+            Start-Sleep -Seconds 6
+          }
+          throw 'Docker did not become ready for GameCI.'
+
+      - name: Build pinned Windows x64 release player
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: .
+          unityVersion: 6000.0.64f1
+          targetPlatform: StandaloneWindows64
+          buildsPath: build
+          buildName: FrutigerBadminton
+          buildMethod: FrutigerBadminton.Editor.WindowsBuild.BuildWindowsGameCiRelease
+          customParameters: -releaseVersion ${{ steps.validate.outputs.version }}
+          allowDirtyBuild: true
+
+      - name: Package and verify pinned beta artifact
+        id: package
+        shell: pwsh
+        env:
+          BETA_TAG: ${{ steps.validate.outputs.tag }}
+          BETA_VERSION: ${{ steps.validate.outputs.version }}
+          SOURCE_SHA: ${{ steps.validate.outputs.source_sha }}
+          BUILD_OUTPUT: build/StandaloneWindows64/FrutigerBadminton
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $outputDirectory = $env:BUILD_OUTPUT
+          $embeddedManifest = Join-Path $outputDirectory 'build-manifest.json'
+          $buildDetails = [ordered]@{
+            product = 'Frutiger Badminton'
+            version = $env:BETA_VERSION
+            source_sha = $env:SOURCE_SHA
+            platform = 'Windows x64'
+            configuration = 'Release'
+            workflow_run = $env:GITHUB_RUN_ID
+          }
+          $buildDetails | ConvertTo-Json | Set-Content -LiteralPath $embeddedManifest -Encoding utf8
+
+          $archive = "artifacts/FrutigerBadminton-$env:BETA_TAG-Windows-x64.zip"
+          ./scripts/build-windows.ps1 -PackageOnly -OutputDirectory $outputDirectory -ArchivePath $archive
+          $archivePath = [System.IO.Path]::GetFullPath((Join-Path (Get-Location) $archive))
+          $archiveHash = (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
+
+          $verifyDirectory = Join-Path $env:RUNNER_TEMP 'frutiger-beta-verify'
+          if (Test-Path -LiteralPath $verifyDirectory) { Remove-Item -LiteralPath $verifyDirectory -Recurse -Force }
+          Expand-Archive -LiteralPath $archivePath -DestinationPath $verifyDirectory -Force
+          $verifiedManifest = Get-Content -LiteralPath (Join-Path $verifyDirectory 'build-manifest.json') -Raw | ConvertFrom-Json
+          if ($verifiedManifest.source_sha -ne $env:SOURCE_SHA -or $verifiedManifest.version -ne $env:BETA_VERSION) {
+            throw 'The packaged player manifest does not match the requested source SHA and version.'
+          }
+          if (-not (Test-Path -LiteralPath (Join-Path $verifyDirectory 'FrutigerBadminton.exe') -PathType Leaf)) {
+            throw 'The packaged Windows player executable is missing.'
+          }
+
+          $manifestPath = 'artifacts/windows-beta-manifest.json'
+          [ordered]@{
+            tag = $env:BETA_TAG
+            version = $env:BETA_VERSION
+            source_sha = $env:SOURCE_SHA
+            archive = [System.IO.Path]::GetFileName($archivePath)
+            archive_sha256 = $archiveHash
+            workflow_run = $env:GITHUB_RUN_ID
+          } | ConvertTo-Json | Set-Content -LiteralPath $manifestPath -Encoding utf8
+          $notesPath = 'artifacts/beta-release-notes.md'
+          @(
+            "Frutiger Badminton $env:BETA_TAG is an offline Windows x64 beta candidate.",
+            '',
+            "Source main commit: $env:SOURCE_SHA",
+            "Windows player ZIP SHA-256: $archiveHash",
+            '',
+            'Please report gameplay, controller, display, and audio findings before stable promotion.'
+          ) | Set-Content -LiteralPath $notesPath -Encoding utf8
+          "archive=$archivePath" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "manifest=$manifestPath" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "notes=$notesPath" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "archive_sha256=$archiveHash" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Upload Windows beta candidate artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-beta-${{ steps.validate.outputs.tag }}-${{ steps.validate.outputs.source_sha }}
+          path: |
+            ${{ steps.package.outputs.archive }}
+            ${{ steps.package.outputs.manifest }}
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish immutable GitHub prerelease
+        if: ${{ inputs.publish }}
+        shell: pwsh
+        env:
+          BETA_TAG: ${{ steps.validate.outputs.tag }}
+          SOURCE_SHA: ${{ steps.validate.outputs.source_sha }}
+          ARCHIVE_PATH: ${{ steps.package.outputs.archive }}
+          MANIFEST_PATH: ${{ steps.package.outputs.manifest }}
+          NOTES_PATH: ${{ steps.package.outputs.notes }}
+          ARCHIVE_SHA256: ${{ steps.package.outputs.archive_sha256 }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $manifest = Get-Content -LiteralPath $env:MANIFEST_PATH -Raw | ConvertFrom-Json
+          $actualHash = (Get-FileHash -LiteralPath $env:ARCHIVE_PATH -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($manifest.source_sha -ne $env:SOURCE_SHA -or $manifest.tag -ne $env:BETA_TAG -or $actualHash -ne $env:ARCHIVE_SHA256 -or $manifest.archive_sha256 -ne $actualHash) {
+            throw 'The release artifact no longer matches its verified source manifest.'
+          }
+          $tagRef = git ls-remote --refs origin "refs/tags/$env:BETA_TAG"
+          if ($LASTEXITCODE -ne 0) { throw 'Could not re-check remote beta tags.' }
+          if ($tagRef) { throw "The immutable tag $env:BETA_TAG appeared during the build; no release was created." }
+
+          gh release create $env:BETA_TAG $env:ARCHIVE_PATH $env:MANIFEST_PATH --repo $env:GITHUB_REPOSITORY --target $env:SOURCE_SHA --prerelease --title "Frutiger Badminton $env:BETA_TAG" --notes-file $env:NOTES_PATH
+          if ($LASTEXITCODE -ne 0) { throw 'GitHub did not create the beta prerelease.' }
+          $release = gh release view $env:BETA_TAG --repo $env:GITHUB_REPOSITORY --json isPrerelease,tagName | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or -not $release.isPrerelease -or $release.tagName -ne $env:BETA_TAG) {
+            throw 'The created GitHub release is not the requested prerelease.'
+          }

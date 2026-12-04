@@ -3,12 +3,15 @@ name: Release Windows build
 on:
   workflow_dispatch:
     inputs:
-      bump:
-        description: Semantic version bump
-        type: choice
-        options: [patch, minor, major]
-        default: patch
+      approved_beta_tag:
+        description: Exact v0.1.0 beta tag Toby tested and approved
+        type: string
         required: true
+      confirm_stable:
+        description: Toby explicitly approved stable promotion after testing this beta
+        type: boolean
+        required: true
+        default: false
 
 permissions:
   contents: write
@@ -35,29 +38,58 @@ jobs:
         id: release-version
         shell: pwsh
         env:
-          BUMP: ${{ inputs.bump }}
+          APPROVED_BETA_TAG: ${{ inputs.approved_beta_tag }}
+          CONFIRM_STABLE: ${{ inputs.confirm_stable }}
+          GH_TOKEN: ${{ github.token }}
+          DISPATCH_ACTOR: ${{ github.actor }}
         run: |
           $ErrorActionPreference = 'Stop'
-          git fetch origin main release --tags
+          if ($env:DISPATCH_ACTOR -ne 'toby-sym') { throw 'Only Toby can approve and dispatch stable promotion.' }
+          if ($env:CONFIRM_STABLE -ne 'true') { throw 'Set confirm_stable only after Toby has tested and approved this exact beta.' }
+          if ($env:APPROVED_BETA_TAG -cnotmatch '^v0\.1\.0-beta\.[1-9][0-9]*$') { throw 'Stable v0.1.0 must be promoted from an explicit v0.1.0-beta.N tag.' }
+
+          git fetch origin refs/heads/main:refs/remotes/origin/main refs/heads/release:refs/remotes/origin/release --tags
+          if ($LASTEXITCODE -ne 0) { throw 'Could not fetch the current main, release branch, and tags.' }
+          $tagRef = git ls-remote --refs origin "refs/tags/$env:APPROVED_BETA_TAG"
+          if ($LASTEXITCODE -ne 0 -or -not $tagRef) { throw 'The approved beta tag is missing from origin.' }
+          $betaCommit = (git rev-parse "refs/tags/$env:APPROVED_BETA_TAG^{commit}").Trim()
+          if ($LASTEXITCODE -ne 0 -or $betaCommit -cnotmatch '^[0-9a-f]{40}$') { throw 'The approved beta tag does not resolve to a commit.' }
+
+          $betaRelease = gh api "repos/$env:GITHUB_REPOSITORY/releases/tags/$env:APPROVED_BETA_TAG" | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or -not $betaRelease.prerelease -or $betaRelease.tag_name -ne $env:APPROVED_BETA_TAG) {
+            throw 'The selected beta must already exist as a GitHub prerelease.'
+          }
+          $betaAssetsDirectory = Join-Path $env:RUNNER_TEMP 'frutiger-approved-beta'
+          New-Item -ItemType Directory -Force -Path $betaAssetsDirectory | Out-Null
+          gh release download $env:APPROVED_BETA_TAG --repo $env:GITHUB_REPOSITORY --pattern 'windows-beta-manifest.json' --pattern "FrutigerBadminton-$env:APPROVED_BETA_TAG-Windows-x64.zip" --dir $betaAssetsDirectory
+          if ($LASTEXITCODE -ne 0) { throw 'Could not retrieve the approved beta ZIP and manifest.' }
+          $betaManifest = Get-Content -LiteralPath (Join-Path $betaAssetsDirectory 'windows-beta-manifest.json') -Raw | ConvertFrom-Json
+          $betaArchive = Join-Path $betaAssetsDirectory $betaManifest.archive
+          $betaArchiveHash = (Get-FileHash -LiteralPath $betaArchive -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($betaManifest.tag -ne $env:APPROVED_BETA_TAG -or $betaManifest.source_sha -ne $betaCommit -or $betaManifest.archive_sha256 -ne $betaArchiveHash) {
+            throw 'The beta ZIP and manifest do not match the selected immutable beta commit.'
+          }
+          git merge-base --is-ancestor $betaCommit origin/main
+          if ($LASTEXITCODE -ne 0) { throw 'The beta commit is not contained in origin/main.' }
+          git merge-base --is-ancestor origin/release $betaCommit
+          if ($LASTEXITCODE -ne 0) { throw 'The release branch contains work outside the approved beta history; reconcile it before promotion.' }
+
+          $stableTag = $env:APPROVED_BETA_TAG -replace '-beta\.[1-9][0-9]*$', ''
+          $stableRef = git ls-remote --refs origin "refs/tags/$stableTag"
+          if ($LASTEXITCODE -ne 0) { throw 'Could not check whether the stable tag already exists.' }
+          if ($stableRef) { throw "The immutable stable tag $stableTag already exists." }
+
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git checkout -B release origin/release
-          git merge --no-edit origin/main
-          $valid = @(git tag --list --sort=-version:refname 'v*' | Where-Object { $_ -match '^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$' })
-          if ($valid.Count -eq 0) { $version = '0.1.0' }
-          else {
-            $parsed = [regex]::Match($valid[0], '^v(\d+)\.(\d+)\.(\d+)$')
-            $major = [int]$parsed.Groups[1].Value
-            $minor = [int]$parsed.Groups[2].Value
-            $patch = [int]$parsed.Groups[3].Value
-            switch ($env:BUMP) {
-              'major' { $major++; $minor = 0; $patch = 0 }
-              'minor' { $minor++; $patch = 0 }
-              default { $patch++ }
-            }
-            $version = "$major.$minor.$patch"
-          }
+          git merge --no-edit $betaCommit
+          if ($LASTEXITCODE -ne 0) { throw 'Could not merge the exact approved beta commit into release.' }
+          git merge-base --is-ancestor $betaCommit HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'The release branch does not contain the approved beta commit.' }
+          $version = $stableTag.Substring(1)
           "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "approved_beta_tag=$env:APPROVED_BETA_TAG" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "approved_beta_sha=$betaCommit" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
       - name: Wait for Docker
         shell: pwsh
         run: |
