@@ -167,6 +167,7 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
   contact_shot_registered=0
   smash_warning_found=0
   smash_contact_found=0
+  hold_prompt_capture_saved=0
   shot_buffer_capture_saved=0
   buffer_attempt_count=0
   last_buffer_attempt=0
@@ -192,6 +193,14 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
     hud_text="$(tesseract "$hud_image" stdout --psm 7 2>/dev/null | tr '[:upper:]' '[:lower:]')"
     frame_text="$(printf "%s" "$hud_text" | tr "\n" " ")"
     printf "Frame %02d: %s\n" "$attempt" "$frame_text" >> "$capture_dir/contact-window-guidance.txt"
+
+    if grep -qE "hold.*tap[[:space:]]*shot" <<< "$hud_text" \
+      && (( hold_prompt_capture_saved == 0 )); then
+      cp "$frame" "$capture_dir/hold-position-shot-prompt.png"
+      printf "The hold-position shot prompt appeared after %s cue checks: %s\n" \
+        "$attempt" "$frame_text" > "$capture_dir/hold-position-shot-prompt-result.txt"
+      hold_prompt_capture_saved=1
+    fi
 
     if grep -qE "to rivals|receive next|serve next" <<< "$hud_text"; then
       incoming_flight_active=0
@@ -360,6 +369,10 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
   if (( smash_contact_found == 0 )); then
     printf "No incoming smash contact cue was observed in the guided approach.\n" \
       > "$capture_dir/incoming-smash-hit-window-result.txt"
+  fi
+  if (( hold_prompt_capture_saved == 0 )); then
+    printf "No hold-position shot prompt was observed in %s guidance checks.\n" "$attempt" \
+      > "$capture_dir/hold-position-shot-prompt-result.txt"
   fi
 
   shot_key_index=0
