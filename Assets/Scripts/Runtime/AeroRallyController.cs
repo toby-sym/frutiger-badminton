@@ -2877,9 +2877,9 @@ namespace FrutigerBadminton
             {
                 matchEndInputFrame = Time.frameCount;
                 Gamepad gamepad = Gamepad.current;
-                ReadMenuNavigation(gamepad, out bool up, out bool down, out bool left, out bool right);
-                if (left) matchEndSelection = 0;
-                else if (right) matchEndSelection = 1;
+                ReadMenuNavigation(gamepad, out bool up, out bool down, out bool navLeft, out bool navRight);
+                if (navLeft) matchEndSelection = 0;
+                else if (navRight) matchEndSelection = 1;
 
                 bool confirm = Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)
                     || (gamepad != null && gamepad.buttonSouth.wasPressedThisFrame);
