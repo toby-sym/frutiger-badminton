@@ -146,6 +146,7 @@ namespace FrutigerBadminton
         int rivalScore;
         public int PlayerScore => playerScore;
         public int RivalScore => rivalScore;
+        public bool MatchComplete => matchComplete;
         int rallyHits;
         int longestRallyHits;
         int smashesHit;

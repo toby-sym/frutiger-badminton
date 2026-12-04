@@ -7,17 +7,36 @@ namespace FrutigerBadminton
     {
         static readonly int[] DigitMasks = { 63, 6, 91, 79, 102, 109, 125, 7, 127, 111 };
         Renderer[] segments;
+        Renderer[] arenaRenderers;
         AeroRallyController rally;
         int lastPlayerScore = -1;
         int lastRivalScore = -1;
+        bool scoreboardVisible = true;
 
-        public void Initialize(Renderer[] digitSegments) => segments = digitSegments;
+        public void Initialize(Renderer[] digitSegments)
+        {
+            segments = digitSegments;
+            arenaRenderers = GetComponentsInChildren<Renderer>();
+        }
 
         void Start() => rally = FindFirstObjectByType<AeroRallyController>();
 
         void LateUpdate()
         {
-            if (!rally || segments == null) return;
+            if (!rally || segments == null || arenaRenderers == null) return;
+            bool visible = !rally.MatchComplete;
+            if (visible != scoreboardVisible)
+            {
+                scoreboardVisible = visible;
+                foreach (Renderer renderer in arenaRenderers) renderer.enabled = visible;
+                if (visible)
+                {
+                    lastPlayerScore = -1;
+                    lastRivalScore = -1;
+                }
+            }
+            if (!visible) return;
+
             int player = Mathf.Clamp(rally.PlayerScore, 0, 99);
             int rival = Mathf.Clamp(rally.RivalScore, 0, 99);
             if (player == lastPlayerScore && rival == lastRivalScore) return;
