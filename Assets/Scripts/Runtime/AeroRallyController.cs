@@ -2729,26 +2729,41 @@ namespace FrutigerBadminton
         void DrawPauseMenu(bool controllerConnected)
         {
             float panelWidth = Mathf.Min(480f, Screen.width - 32f);
-            float panelHeight = 350f;
+            float panelHeight = 452f;
             float left = (Screen.width - panelWidth) * .5f;
             float top = (Screen.height - panelHeight) * .5f;
             DrawGlassPanel(new Rect(left, top, panelWidth, panelHeight),
                 new Color(.045f, .24f, .3f, .97f), new Color(.012f, .075f, .13f, .97f));
             GUI.color = new Color(.55f, 1f, .92f);
-            GUI.Label(new Rect(left + 24f, top + 24f, panelWidth - 48f, 46f), "RALLY PAUSED", scoreStyle);
+            GUI.Label(new Rect(left + 24f, top + 18f, panelWidth - 48f, 46f), "RALLY PAUSED", scoreStyle);
             GUI.color = Color.white;
             GUI.Label(new Rect(left + 24f, top + 78f, panelWidth - 48f, 28f),
-                "Take a breather. The match score is saved.", hintStyle);
-            if (GUI.Button(new Rect(left + 95f, top + 125f, panelWidth - 190f, 42f), "RESUME RALLY", upgradeButtonStyle))
+                "Your score stays put while you pause.", hintStyle);
+            GUI.color = new Color(.55f, 1f, .92f);
+            GUI.Label(new Rect(left + 24f, top + 112f, panelWidth - 48f, 22f), "QUICK RALLY GUIDE", labelStyle);
+            GUI.color = new Color(.82f, .96f, .99f);
+            GUI.Label(new Rect(left + 24f, top + 140f, panelWidth - 48f, 20f),
+                controllerConnected ? "LEFT STICK / D-PAD MOVE  ·  A JUMP" : "WASD / ARROWS MOVE  ·  SPACE JUMP", hintStyle);
+            GUI.Label(new Rect(left + 24f, top + 162f, panelWidth - 48f, 20f),
+                controllerConnected ? "LB CLEAR  ·  X DROP  ·  B DRIVE  ·  Y AIR SMASH" : "Q CLEAR  ·  E DROP  ·  F DRIVE  ·  R AIR SMASH", hintStyle);
+            GUI.color = new Color(1f, .86f, .57f);
+            GUI.Label(new Rect(left + 24f, top + 184f, panelWidth - 48f, 20f),
+                "WARM RING = IN REACH  ·  GOLD = RIVAL SMASH", hintStyle);
+            GUI.color = new Color(.82f, .96f, .99f);
+            GUI.Label(new Rect(left + 24f, top + 206f, panelWidth - 48f, 20f),
+                "CLEAR HIGH  ·  DROP SHORT  ·  DRIVE FLAT  ·  SMASH IN AIR", hintStyle);
+            GUI.Label(new Rect(left + 24f, top + 228f, panelWidth - 48f, 20f),
+                "Tap a shot early to buffer it while you move.", hintStyle);
+            if (GUI.Button(new Rect(left + 95f, top + 270f, panelWidth - 190f, 42f), "RESUME RALLY", upgradeButtonStyle))
                 SetPaused(false);
-            if (GUI.Button(new Rect(left + 95f, top + 180f, panelWidth - 190f, 42f), "RESTART MATCH", upgradeButtonStyle))
+            if (GUI.Button(new Rect(left + 95f, top + 322f, panelWidth - 190f, 42f), "RESTART MATCH", upgradeButtonStyle))
                 StartNewMatch();
-            if (GUI.Button(new Rect(left + 95f, top + 235f, panelWidth - 190f, 42f), "TITLE MENU", upgradeButtonStyle))
+            if (GUI.Button(new Rect(left + 95f, top + 374f, panelWidth - 190f, 42f), "TITLE MENU", upgradeButtonStyle))
                 ReturnToTitle();
             string inputHint = controllerConnected
                 ? "START / A resume  ·  X restart  ·  B menu"
                 : "ESC / ENTER resume  ·  R restart  ·  M menu";
-            GUI.Label(new Rect(left + 24f, top + 302f, panelWidth - 48f, 24f), inputHint, hintStyle);
+            GUI.Label(new Rect(left + 24f, top + 420f, panelWidth - 48f, 24f), inputHint, hintStyle);
         }
 
         void DrawMatchEnd(bool controllerConnected)

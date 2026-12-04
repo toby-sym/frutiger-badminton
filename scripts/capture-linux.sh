@@ -135,6 +135,11 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
   xdotool key F1
   sleep 2
   import -window "$window" "$capture_dir/compact-controls-1280x720.png"
+  xdotool key Escape
+  sleep 1
+  import -window "$window" "$capture_dir/pause-rally-guide-1280x720.png"
+  xdotool key Escape
+  sleep 1
   xdotool windowsize "$window" 1920 1080
   sleep 2
   xdotool key F1
