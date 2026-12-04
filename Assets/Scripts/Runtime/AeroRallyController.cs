@@ -328,16 +328,18 @@ namespace FrutigerBadminton
             MoveRival(deltaTime);
             MoveRivalPartner(deltaTime);
             MoveRivalWing(deltaTime);
-            if (flightActive)
-            {
-                UpdateShuttlecock(deltaTime);
-                if (flightActive && playerMustReturn) TryPartnerReturn();
-            }
-            UpdatePlayerMarker();
-            UpdateAIReceiverMarkers();
-            UpdateLandingMarker();
+
+            // Read a return against the contact position shown on the previous
+            // frame before advancing the shuttle. At low frame rates, advancing
+            // first can carry a reachable shuttle through its landing step before
+            // the same-frame shot press is checked.
+            bool shotLaunchedThisFrame = false;
             bool shotPressed = IsShotInput() && (!IsMouseShotInput() || !MouseIsOverHud());
-            if (playerServeReady && shotPressed) TryPlayerServe();
+            if (playerServeReady && shotPressed)
+            {
+                TryPlayerServe();
+                shotLaunchedThisFrame = true;
+            }
             else if (flightActive && playerMustReturn)
             {
                 if (shotPressed)
@@ -348,7 +350,11 @@ namespace FrutigerBadminton
                 }
                 if (shotInputBuffered)
                 {
-                    if (TryPlayerShot(bufferedShotStyle)) shotInputBuffered = false;
+                    if (TryPlayerShot(bufferedShotStyle))
+                    {
+                        shotInputBuffered = false;
+                        shotLaunchedThisFrame = true;
+                    }
                     else
                     {
                         shotInputBufferRemaining -= deltaTime;
@@ -361,6 +367,15 @@ namespace FrutigerBadminton
                 }
             }
             else shotInputBuffered = false;
+
+            if (flightActive && !shotLaunchedThisFrame)
+            {
+                UpdateShuttlecock(deltaTime);
+                if (flightActive && playerMustReturn) TryPartnerReturn();
+            }
+            UpdatePlayerMarker();
+            UpdateAIReceiverMarkers();
+            UpdateLandingMarker();
         }
 
         void UpdateTitleScreen()
