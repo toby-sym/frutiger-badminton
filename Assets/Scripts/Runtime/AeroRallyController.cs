@@ -2346,15 +2346,20 @@ namespace FrutigerBadminton
 
         void DrawShotBufferMeter(Rect rect)
         {
-            if (!shotInputBuffered || Event.current.type != EventType.Repaint) return;
+            if (Event.current.type != EventType.Repaint) return;
 
             Color previous = GUI.color;
-            GUI.color = new Color(.015f, .07f, .11f, .96f);
+            GUI.color = shotInputBuffered
+                ? new Color(.015f, .07f, .11f, .96f)
+                : new Color(.28f, .7f, .76f, .28f);
             GUI.DrawTexture(rect, Texture2D.whiteTexture);
 
-            float remaining = Mathf.Clamp01(shotInputBufferRemaining / ActiveShotInputBufferDuration);
-            GUI.color = ShotTint(bufferedShotStyle);
-            GUI.DrawTexture(new Rect(rect.x, rect.y, rect.width * remaining, rect.height), Texture2D.whiteTexture);
+            if (shotInputBuffered)
+            {
+                float remaining = Mathf.Clamp01(shotInputBufferRemaining / ActiveShotInputBufferDuration);
+                GUI.color = ShotTint(bufferedShotStyle);
+                GUI.DrawTexture(new Rect(rect.x, rect.y, rect.width * remaining, rect.height), Texture2D.whiteTexture);
+            }
             GUI.color = previous;
         }
 
