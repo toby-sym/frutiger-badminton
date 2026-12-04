@@ -37,9 +37,20 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
   sleep 12
   import -window root "$capture_dir/title.png"
   xdotool windowfocus "$window"
-  # Capture the quick-match target and left/right navigation at both sizes.
-  xdotool key --clearmodifiers Down
+  # Exercise horizontal home focus from the default Play selection at both sizes.
+  xdotool key --clearmodifiers Right
+  sleep .5
+  import -window root "$capture_dir/title-home-right-1920x1080.png"
+  xdotool windowsize "$window" 1280 720
   sleep 1
+  import -window "$window" "$capture_dir/title-home-right-1280x720.png"
+  xdotool key --clearmodifiers Left
+  sleep .5
+  import -window "$window" "$capture_dir/title-home-left-1280x720.png"
+  xdotool windowsize "$window" 1920 1080
+  sleep 1
+  import -window root "$capture_dir/title-home-left-1920x1080.png"
+  # Open Match Setup from its selected home button.
   xdotool key --clearmodifiers Return
   sleep 2
   import -window root "$capture_dir/match-setup-singles.png"

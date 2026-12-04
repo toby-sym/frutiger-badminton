@@ -22,7 +22,7 @@ namespace FrutigerBadminton
         const float RelaxedShotInputBufferDuration = .7f;
         const float RelaxedHitReachBonus = .35f;
         const float MusicCrossfadeDuration = 60f / 112f * 8f;
-        const float MenuStickDeadzone = .62f;
+        const float MenuStickDeadzone = .4f;
         const float MenuRepeatDelay = .34f;
         const float MenuRepeatInterval = .12f;
         const float DefaultMusicVolume = .32f;
@@ -493,7 +493,9 @@ namespace FrutigerBadminton
 
             if (up) titleMenuSelection = (titleMenuSelection + 4) % 5;
             else if (down) titleMenuSelection = (titleMenuSelection + 1) % 5;
-            if (right && (titleMenuSelection == 1 || titleMenuSelection == 3)) titleMenuSelection++;
+            if (titleMenuSelection == 0 && (left || right))
+                titleMenuSelection = left ? 1 : 2;
+            else if (right && (titleMenuSelection == 1 || titleMenuSelection == 3)) titleMenuSelection++;
             else if (left && (titleMenuSelection == 2 || titleMenuSelection == 4)) titleMenuSelection--;
             if (confirm) ActivateTitleMenuOption(titleMenuSelection);
         }
