@@ -2235,10 +2235,18 @@ namespace FrutigerBadminton
         string RallyGuidance(bool compact)
         {
             if (playerServeReady) return compact ? "YOUR SERVE · TAP SHOT" : "SERVE  ·  Tap a shot";
-            if (!shotInputBuffered && flightActive && playerMustReturn && CanPlayerReachShuttle())
-                return flightShotStyle == ShotStyle.Smash
-                    ? (compact ? "SMASH IN · HIT NOW" : "SMASH INBOUND  ·  Hit now")
-                    : (compact ? "HIT NOW · SHOT" : "HIT WINDOW  ·  Tap a shot");
+            if (flightActive && playerMustReturn && CanPlayerReachShuttle())
+            {
+                if (flightShotStyle == ShotStyle.Smash)
+                {
+                    if (shotInputBuffered && bufferedShotStyle == ShotStyle.Smash && jumpHeight < .8f)
+                        return compact ? "SMASH IN · JUMP · HIT NOW" : "SMASH INBOUND  ·  Jump, then hit now";
+
+                    return compact ? "SMASH IN · HIT NOW" : "SMASH INBOUND  ·  Hit now";
+                }
+                if (!shotInputBuffered)
+                    return compact ? "HIT NOW · SHOT" : "HIT WINDOW  ·  Tap a shot";
+            }
             if (shotInputBuffered)
             {
                 if (bufferedShotStyle == ShotStyle.Smash && jumpHeight < .8f)
