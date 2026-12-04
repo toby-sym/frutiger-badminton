@@ -447,11 +447,9 @@ namespace FrutigerBadminton
             Line("Long service line far", new Vector3(0f, lineY, 5.95f), new Vector3(CourtWidth, .015f, .075f), new Color(.74f, 1f, 1f));
             CreateCourtSheen(top);
             CreatePlayer("Player", new Vector3(0f, top, -4.6f), new Color(.12f, .87f, .88f));
-            CreatePlayer("Partner", new Vector3(-1.65f, top, -2.1f), new Color(.22f, .78f, .69f));
-            CreatePlayer("Partner Two", new Vector3(1.65f, top, -2.9f), new Color(.28f, .63f, .96f));
+            CreatePlayer("Partner", new Vector3(-1.3f, top, -2.25f), new Color(.22f, .78f, .69f));
             CreatePlayer("Rival", new Vector3(0f, top, 4.6f), new Color(.98f, .43f, .52f));
-            CreatePlayer("Rival Partner", new Vector3(1.65f, top, 4.8f), new Color(1f, .61f, .39f));
-            CreatePlayer("Rival Wing", new Vector3(-1.65f, top, 4.2f), new Color(.93f, .43f, .67f));
+            CreatePlayer("Rival Partner", new Vector3(0f, top, 3.25f), new Color(1f, .61f, .39f));
         }
 
         void CreateCourtSheen(float courtTop)
@@ -812,7 +810,7 @@ namespace FrutigerBadminton
         Transform CreatePlayer(string name, Vector3 basePosition, Color suit)
         {
             var root = new GameObject(name + " silhouette"); root.transform.position = basePosition;
-            if (name == "Rival" || name == "Rival Partner" || name == "Rival Wing")
+            if (name == "Rival" || name == "Rival Partner")
                 root.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
             var pose = new GameObject("Animated pose").transform;
             pose.SetParent(root.transform, false);
@@ -833,7 +831,7 @@ namespace FrutigerBadminton
             head.GetComponent<Renderer>().sortingOrder = 1;
             Transform leftLeg = ArticulatedLeg(pose, "Left leg", new Vector3(-.2f, .65f, 0f), new Vector3(-.34f, .14f, 0f), out Transform leftKnee);
             Transform rightLeg = ArticulatedLeg(pose, "Right leg", new Vector3(.2f, .65f, 0f), new Vector3(.34f, .14f, 0f), out Transform rightKnee);
-            bool rival = name == "Rival" || name == "Rival Partner" || name == "Rival Wing";
+            bool rival = name == "Rival" || name == "Rival Partner";
             float racketDepth = rival ? .2f : -.2f;
             Vector3 rightElbowPosition = new Vector3(.47f, 1.08f, racketDepth * .4f);
             Vector3 rightHandPosition = new Vector3(.6f, .92f, racketDepth);

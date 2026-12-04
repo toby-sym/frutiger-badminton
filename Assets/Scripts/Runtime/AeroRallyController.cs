@@ -5,7 +5,7 @@ using UnityEngine.Rendering;
 
 namespace FrutigerBadminton
 {
-    /// <summary>Runs a local 3v3 practice rally using generated characters and controller-first input.</summary>
+    /// <summary>Runs local singles and doubles practice rallies using generated characters and controller-first input.</summary>
     public sealed class AeroRallyController : MonoBehaviour
     {
         const float GroundY = -.72f;
@@ -56,26 +56,20 @@ namespace FrutigerBadminton
         MaterialPropertyBlock playerMarkerProperties;
         Transform player;
         Transform partner;
-        Transform partnerTwo;
         Transform rival;
         Transform rivalPartner;
-        Transform rivalWing;
         Transform assignedOpponentReceiver;
         Transform assignedFriendlyReceiver;
         Transform shuttle;
         Transform landingMarker;
         Transform playerMarker;
         Transform partnerReceiverMarker;
-        Transform partnerTwoReceiverMarker;
         Transform rivalReceiverMarker;
         Transform rivalPartnerReceiverMarker;
-        Transform rivalWingReceiverMarker;
         AeroPlayerAnimation playerAnimation;
         AeroPlayerAnimation partnerAnimation;
-        AeroPlayerAnimation partnerTwoAnimation;
         AeroPlayerAnimation rivalAnimation;
         AeroPlayerAnimation rivalPartnerAnimation;
-        AeroPlayerAnimation rivalWingAnimation;
         TrailRenderer shuttleTrail;
         TrailRenderer dashTrail;
         AudioSource rallyAudio;
@@ -247,29 +241,23 @@ namespace FrutigerBadminton
                 Screen.fullScreen = PlayerPrefs.GetInt("Frutiger.Fullscreen") != 0;
             var playerObject = GameObject.Find("Player silhouette");
             var partnerObject = GameObject.Find("Partner silhouette");
-            var partnerTwoObject = GameObject.Find("Partner Two silhouette");
             var rivalObject = GameObject.Find("Rival silhouette");
             var rivalPartnerObject = GameObject.Find("Rival Partner silhouette");
-            var rivalWingObject = GameObject.Find("Rival Wing silhouette");
-            if (!playerObject || !partnerObject || !partnerTwoObject || !rivalObject || !rivalPartnerObject || !rivalWingObject)
+            if (!playerObject || !partnerObject || !rivalObject || !rivalPartnerObject)
             {
-                Debug.LogError("The Aero Court scene needs all six generated players before the rally can start.");
+                Debug.LogError("The Aero Court scene needs four generated players before the rally can start.");
                 enabled = false;
                 return;
             }
 
             player = playerObject.transform;
             partner = partnerObject.transform;
-            partnerTwo = partnerTwoObject.transform;
             rival = rivalObject.transform;
             rivalPartner = rivalPartnerObject.transform;
-            rivalWing = rivalWingObject.transform;
             playerAnimation = playerObject.GetComponent<AeroPlayerAnimation>();
             partnerAnimation = partnerObject.GetComponent<AeroPlayerAnimation>();
-            partnerTwoAnimation = partnerTwoObject.GetComponent<AeroPlayerAnimation>();
             rivalAnimation = rivalObject.GetComponent<AeroPlayerAnimation>();
             rivalPartnerAnimation = rivalPartnerObject.GetComponent<AeroPlayerAnimation>();
-            rivalWingAnimation = rivalWingObject.GetComponent<AeroPlayerAnimation>();
             ApplyRosterVisibility();
             Camera mainCamera = Camera.main;
             if (mainCamera)
@@ -279,11 +267,9 @@ namespace FrutigerBadminton
             }
             CreateAudioFeedback();
             player.position = new Vector3(0f, GroundY, -4.6f);
-            partner.position = new Vector3(-1.65f, GroundY, -2.1f);
-            partnerTwo.position = new Vector3(1.65f, GroundY, -2.9f);
+            partner.position = new Vector3(-1.3f, GroundY, -2.25f);
             rival.position = new Vector3(0f, GroundY, 4.6f);
-            rivalPartner.position = new Vector3(1.65f, GroundY, 4.8f);
-            rivalWing.position = new Vector3(-1.65f, GroundY, 4.2f);
+            rivalPartner.position = new Vector3(0f, GroundY, 3.25f);
             CreateShuttlecock();
             CreateLandingMarker();
             CreatePlayerMarker();
@@ -342,7 +328,6 @@ namespace FrutigerBadminton
             MovePartner(deltaTime);
             MoveRival(deltaTime);
             MoveRivalPartner(deltaTime);
-            MoveRivalWing(deltaTime);
 
             // Read a return against the contact position shown on the previous
             // frame before advancing the shuttle. At low frame rates, advancing
@@ -534,7 +519,7 @@ namespace FrutigerBadminton
             int step = direction < 0 ? -1 : 1;
             if (option == 0)
             {
-                matchMode = IsSingles ? MatchMode.ThreeVsThree : MatchMode.Singles;
+                matchMode = IsSingles ? MatchMode.Doubles : MatchMode.Singles;
                 ApplyRosterVisibility();
                 PlayerPrefs.SetInt("Frutiger.MatchMode", (int)matchMode);
             }
@@ -557,9 +542,7 @@ namespace FrutigerBadminton
         {
             bool showTeamSupport = !IsSingles;
             if (partner) partner.gameObject.SetActive(showTeamSupport);
-            if (partnerTwo) partnerTwo.gameObject.SetActive(showTeamSupport);
             if (rivalPartner) rivalPartner.gameObject.SetActive(showTeamSupport);
-            if (rivalWing) rivalWing.gameObject.SetActive(showTeamSupport);
         }
 
         void ApplyCameraView()
@@ -993,12 +976,7 @@ namespace FrutigerBadminton
 
         void MoveRivalPartner(float deltaTime)
         {
-            MoveRivalSupport(rivalPartner, 1.65f, 4.8f, deltaTime);
-        }
-
-        void MoveRivalWing(float deltaTime)
-        {
-            MoveRivalSupport(rivalWing, -1.65f, 4.2f, deltaTime);
+            MoveRivalSupport(rivalPartner, 0f, 3.25f, deltaTime);
         }
 
         void MoveRivalSupport(Transform member, float homeX, float homeZ, float deltaTime)
@@ -1020,20 +998,13 @@ namespace FrutigerBadminton
             float closestDistance = HorizontalDistance(rival.position, flightTarget);
             float partnerDistance = HorizontalDistance(rivalPartner.position, flightTarget);
             if (partnerDistance < closestDistance)
-            {
                 closest = rivalPartner;
-                closestDistance = partnerDistance;
-            }
-
-            if (HorizontalDistance(rivalWing.position, flightTarget) < closestDistance)
-                closest = rivalWing;
             return closest;
         }
 
         AeroPlayerAnimation GetOpponentAnimation(Transform opponent)
         {
             if (opponent == rivalPartner) return rivalPartnerAnimation;
-            if (opponent == rivalWing) return rivalWingAnimation;
             return rivalAnimation;
         }
 
@@ -1043,8 +1014,7 @@ namespace FrutigerBadminton
             // Avoid swapping formation every time the player crosses the centre by a few pixels.
             if (player.position.x > .65f) friendlyHomeSide = -1f;
             else if (player.position.x < -.65f) friendlyHomeSide = 1f;
-            MoveFriendlySupport(partner, assignedFriendlyReceiver, friendlyHomeSide * 1.65f, -2.1f, deltaTime);
-            MoveFriendlySupport(partnerTwo, assignedFriendlyReceiver, -friendlyHomeSide * .85f, -2.9f, deltaTime);
+            MoveFriendlySupport(partner, assignedFriendlyReceiver, friendlyHomeSide * 1.3f, -2.25f, deltaTime);
         }
 
         void UpdateFriendlyReceiver()
@@ -1057,8 +1027,7 @@ namespace FrutigerBadminton
 
             float timeToLanding = Mathf.Max(0f, flightDuration - flightElapsed);
             float playerDistance = HorizontalDistance(player.position, flightTarget);
-            float firstPartnerDistance = HorizontalDistance(partner.position, flightTarget);
-            float secondPartnerDistance = HorizontalDistance(partnerTwo.position, flightTarget);
+            float partnerDistance = HorizontalDistance(partner.position, flightTarget);
             float playerReach = PlayerShotReach;
             // A shot landing at the controlled player belongs to them; partners
             // cover it again if the player moves away from the landing spot.
@@ -1068,20 +1037,15 @@ namespace FrutigerBadminton
                 return;
             }
             bool playerCannotReach = playerDistance - playerReach > timeToLanding * 4.6f;
-            Transform nearestPartner = firstPartnerDistance <= secondPartnerDistance ? partner : partnerTwo;
-            float nearestDistance = Mathf.Min(firstPartnerDistance, secondPartnerDistance);
             if (!assignedFriendlyReceiver)
             {
-                if (playerCannotReach || nearestDistance + .85f < playerDistance)
-                    assignedFriendlyReceiver = nearestPartner;
+                if (playerCannotReach || partnerDistance + .85f < playerDistance)
+                    assignedFriendlyReceiver = partner;
                 return;
             }
 
-            float assignedDistance = assignedFriendlyReceiver == partner ? firstPartnerDistance : secondPartnerDistance;
-            if (!playerCannotReach && playerDistance + .45f < nearestDistance)
+            if (!playerCannotReach && playerDistance + .45f < partnerDistance)
                 assignedFriendlyReceiver = null;
-            else if (nearestPartner != assignedFriendlyReceiver && nearestDistance + .5f < assignedDistance)
-                assignedFriendlyReceiver = nearestPartner;
         }
 
         void CreatePlayerMarker()
@@ -1132,10 +1096,8 @@ namespace FrutigerBadminton
             Material friendlyMaterial = CreateMaterial("Universal Render Pipeline/Lit", new Color(.62f, 1f, .48f), .72f, 1.2f);
             Material opponentMaterial = CreateMaterial("Universal Render Pipeline/Lit", new Color(1f, .64f, .76f), .72f, 1.1f);
             partnerReceiverMarker = CreateReceiverMarker("Partner coverage reticle", friendlyMaterial);
-            partnerTwoReceiverMarker = CreateReceiverMarker("Partner two coverage reticle", friendlyMaterial);
             rivalReceiverMarker = CreateReceiverMarker("Rival coverage reticle", opponentMaterial);
             rivalPartnerReceiverMarker = CreateReceiverMarker("Rival partner coverage reticle", opponentMaterial);
-            rivalWingReceiverMarker = CreateReceiverMarker("Rival wing coverage reticle", opponentMaterial);
         }
 
         Transform CreateReceiverMarker(string objectName, Material material)
@@ -1156,10 +1118,8 @@ namespace FrutigerBadminton
             Transform friendlyReceiver = flightActive && playerMustReturn ? assignedFriendlyReceiver : null;
             Transform opponentReceiver = flightActive && !playerMustReturn ? assignedOpponentReceiver : null;
             UpdateReceiverMarker(partnerReceiverMarker, partner, friendlyReceiver);
-            UpdateReceiverMarker(partnerTwoReceiverMarker, partnerTwo, friendlyReceiver);
             UpdateReceiverMarker(rivalReceiverMarker, rival, opponentReceiver);
             UpdateReceiverMarker(rivalPartnerReceiverMarker, rivalPartner, opponentReceiver);
-            UpdateReceiverMarker(rivalWingReceiverMarker, rivalWing, opponentReceiver);
         }
 
         void UpdateReceiverMarker(Transform marker, Transform target, Transform selected)
@@ -1189,19 +1149,17 @@ namespace FrutigerBadminton
 
         bool TryPartnerReturn()
         {
-            if (IsSingles || !partner || !partnerTwo || !flightActive || !playerMustReturn || shuttle.position.z >= -.15f) return false;
+            if (IsSingles || !partner || !flightActive || !playerMustReturn || shuttle.position.z >= -.15f) return false;
 
             float partnerReach = 1.5f + upgradeLevels[(int)SoloUpgrade.PartnerDrills] * .1f;
-            float firstPartnerDistance = HorizontalDistance(partner.position, shuttle.position);
-            float secondPartnerDistance = HorizontalDistance(partnerTwo.position, shuttle.position);
-            Transform returner = firstPartnerDistance <= secondPartnerDistance ? partner : partnerTwo;
+            float partnerDistance = HorizontalDistance(partner.position, shuttle.position);
             float playerReach = 1.7f + upgradeLevels[(int)SoloUpgrade.ExtendedSweetSpot] * .16f + jumpHeight * .5f;
             if (HorizontalDistance(player.position, flightTarget) <= playerReach * .75f) return false;
             bool playerCanReturn = HorizontalDistance(player.position, shuttle.position)
                 <= playerReach
                 && shuttle.position.y <= GroundY + 2.9f + jumpHeight;
             if (playerCanReturn || shuttle.position.y > GroundY + 2.85f
-                || Mathf.Min(firstPartnerDistance, secondPartnerDistance) > partnerReach) return false;
+                || partnerDistance > partnerReach) return false;
 
             Vector3 target = new Vector3(
                 Mathf.Clamp(-rival.position.x * .55f + Random.Range(-.85f, .85f), -ActiveHalfWidth + .25f, ActiveHalfWidth - .25f),
@@ -1210,8 +1168,7 @@ namespace FrutigerBadminton
             AeroHitEffect.Spawn(shuttle.position, PlayerShotTint(ShotStyle.Clear), .98f);
             PlayShotAudio(ShotStyle.Clear);
             Launch(shuttle.position, target, Random.Range(1.16f, 1.36f), false, true);
-            AeroPlayerAnimation returnerAnimation = returner == partner ? partnerAnimation : partnerTwoAnimation;
-            if (returnerAnimation) returnerAnimation.Swing(false);
+            if (partnerAnimation) partnerAnimation.Swing(false);
             rallyHits++;
             partnerReturns++;
             ShowMessage("Partner return  •  Rally " + rallyHits, .9f);
@@ -1359,7 +1316,6 @@ namespace FrutigerBadminton
             if (!IsSingles)
             {
                 nearest = Mathf.Min(nearest, HorizontalDistance(rivalPartner.position, target));
-                nearest = Mathf.Min(nearest, HorizontalDistance(rivalWing.position, target));
             }
             return nearest;
         }
@@ -1382,12 +1338,22 @@ namespace FrutigerBadminton
                 float serverX = GetServiceCourtWorldX(true, playerScore);
                 player.position = new Vector3(serverX, GroundY, -4.65f);
                 rival.position = new Vector3(-serverX, GroundY, 4.65f);
+                if (!IsSingles)
+                {
+                    partner.position = new Vector3(-serverX, GroundY, -2.35f);
+                    rivalPartner.position = new Vector3(serverX, GroundY, 3.15f);
+                }
             }
             else
             {
                 float serverX = GetServiceCourtWorldX(false, rivalScore);
                 rival.position = new Vector3(serverX, GroundY, 4.65f);
                 player.position = new Vector3(-serverX, GroundY, -4.65f);
+                if (!IsSingles)
+                {
+                    rivalPartner.position = new Vector3(-serverX, GroundY, 3.15f);
+                    partner.position = new Vector3(serverX, GroundY, -2.35f);
+                }
             }
             if (playerServing)
             {
@@ -1430,9 +1396,9 @@ namespace FrutigerBadminton
                          : style == ShotStyle.Drive ? Random.Range(-4.15f, -3.15f)
                          : Random.Range(-5.8f, -4.9f);
             float leftCoverage = IsSingles ? Mathf.Abs(player.position.x + ActiveHalfWidth * .76f)
-                : Mathf.Min(Mathf.Abs(player.position.x + 2.2f), Mathf.Abs(partner.position.x + 2.2f), Mathf.Abs(partnerTwo.position.x + 2.2f));
+                : Mathf.Min(Mathf.Abs(player.position.x + 2.2f), Mathf.Abs(partner.position.x + 2.2f));
             float rightCoverage = IsSingles ? Mathf.Abs(player.position.x - ActiveHalfWidth * .76f)
-                : Mathf.Min(Mathf.Abs(player.position.x - 2.2f), Mathf.Abs(partner.position.x - 2.2f), Mathf.Abs(partnerTwo.position.x - 2.2f));
+                : Mathf.Min(Mathf.Abs(player.position.x - 2.2f), Mathf.Abs(partner.position.x - 2.2f));
             bool aimLeft = leftCoverage > rightCoverage || (Mathf.Approximately(leftCoverage, rightCoverage) && Random.value < .5f);
             bool aimAtPlayer = style == ShotStyle.Smash || Random.value < .35f;
             float inaccuracy = matchDifficulty == MatchDifficulty.Relaxed ? .72f
@@ -1673,11 +1639,9 @@ namespace FrutigerBadminton
             friendlyHomeSide = -1f;
             messageDelay = 0f;
             player.position = new Vector3(0f, GroundY, -4.6f);
-            partner.position = new Vector3(-1.65f, GroundY, -2.1f);
-            partnerTwo.position = new Vector3(1.65f, GroundY, -2.9f);
+            partner.position = new Vector3(-1.3f, GroundY, -2.25f);
             rival.position = new Vector3(0f, GroundY, 4.6f);
-            rivalPartner.position = new Vector3(1.65f, GroundY, 4.8f);
-            rivalWing.position = new Vector3(-1.65f, GroundY, 4.2f);
+            rivalPartner.position = new Vector3(0f, GroundY, 3.25f);
             cameraFollowVelocity = Vector3.zero;
             cameraRestPosition = CameraTargetPosition();
             cameraLookFollowVelocity = Vector3.zero;
@@ -1689,10 +1653,8 @@ namespace FrutigerBadminton
             }
             if (playerAnimation) playerAnimation.ResetMotion();
             if (partnerAnimation) partnerAnimation.ResetMotion();
-            if (partnerTwoAnimation) partnerTwoAnimation.ResetMotion();
             if (rivalAnimation) rivalAnimation.ResetMotion();
             if (rivalPartnerAnimation) rivalPartnerAnimation.ResetMotion();
-            if (rivalWingAnimation) rivalWingAnimation.ResetMotion();
             if (dashTrail)
             {
                 dashTrail.Clear();
@@ -2464,12 +2426,12 @@ namespace FrutigerBadminton
 
         string MatchHudSummary()
         {
-            return (IsSingles ? "SINGLES" : "3V3") + "  /  FIRST TO " + pointsToWin + "  /  " + matchDifficulty.ToString().ToUpperInvariant();
+            return (IsSingles ? "SINGLES" : "DOUBLES") + "  /  FIRST TO " + pointsToWin + "  /  " + matchDifficulty.ToString().ToUpperInvariant();
         }
 
         string ControlsHudTitle(bool controllerConnected)
         {
-            string format = IsSingles ? "SINGLES" : "3V3";
+            string format = IsSingles ? "SINGLES" : "DOUBLES";
             string hideKey = controllerConnected ? "SELECT: HIDE" : "F1: HIDE";
             return format + "  ·  " + matchDifficulty.ToString().ToUpperInvariant() + "  ·  " + hideKey;
         }
@@ -2612,7 +2574,7 @@ namespace FrutigerBadminton
                 GUI.color = new Color(.58f, .86f, .91f);
                 GUI.Label(new Rect(mainPanel.x + 36f, top + 232f, mainWidth - 72f, 24f), "STEP ON COURT", hintStyle);
                 float buttonWidth = mainWidth - 72f;
-                if (DrawTitleButton(new Rect(mainPanel.x + 36f, top + 266f, buttonWidth, 60f), "PLAY " + (IsSingles ? "SINGLES" : "3V3 MATCH"), titleMenuSelection == 0))
+                if (DrawTitleButton(new Rect(mainPanel.x + 36f, top + 266f, buttonWidth, 60f), "PLAY " + (IsSingles ? "SINGLES" : "DOUBLES"), titleMenuSelection == 0))
                     StartRally();
 
                 float smallWidth = (buttonWidth - 12f) * .5f;
@@ -2682,7 +2644,7 @@ namespace FrutigerBadminton
                 GUI.color = Color.white;
                 GUI.Label(new Rect(mainPanel.x + 36f, top + 238f, mainWidth - 72f, 34f), "MATCH SETUP", titleSubtitleStyle);
                 float buttonWidth = mainWidth - 72f;
-                string mode = IsSingles ? "MODE     SINGLES  ·  1 VS 1" : "MODE     3 VS 3 TEAM";
+                string mode = IsSingles ? "MODE     SINGLES  ·  1 VS 1" : "MODE     DOUBLES  ·  2 VS 2";
                 string difficulty = "AI LEVEL     " + DifficultyPaceSummary();
                 string scoring = pointsToWin == 11 ? "POINTS     QUICK · FIRST TO 11" : "POINTS     FIRST TO " + pointsToWin;
                 if (DrawTitleButton(new Rect(mainPanel.x + 36f, top + 282f, buttonWidth, 50f), mode, titleMenuSelection == 0))
@@ -2732,15 +2694,15 @@ namespace FrutigerBadminton
             GUI.color = new Color(.48f, 1f, .94f);
             GUI.Label(new Rect(sidePanel.x + 28f, top + 32f, sideWidth - 56f, 22f), "THE AERO COURT", titleEyebrowStyle);
             GUI.color = Color.white;
-            GUI.Label(new Rect(sidePanel.x + 24f, top + 76f, sideWidth - 48f, 66f), IsSingles ? "1  ×  1" : "3  ×  3", titleStyle);
+            GUI.Label(new Rect(sidePanel.x + 24f, top + 76f, sideWidth - 48f, 66f), IsSingles ? "1  ×  1" : "2  ×  2", titleStyle);
             GUI.color = new Color(.82f, .96f, .99f);
-            GUI.Label(new Rect(sidePanel.x + 30f, top + 142f, sideWidth - 60f, 30f), IsSingles ? "SINGLES BADMINTON" : "TEAM RALLY", titleSubtitleStyle);
+            GUI.Label(new Rect(sidePanel.x + 30f, top + 142f, sideWidth - 60f, 30f), IsSingles ? "SINGLES BADMINTON" : "BADMINTON DOUBLES", titleSubtitleStyle);
             GUI.color = new Color(.27f, .7f, .78f, .72f);
             GUI.DrawTexture(new Rect(sidePanel.x + 30f, top + 192f, sideWidth - 60f, 1f), Texture2D.whiteTexture);
 
             string[] features =
             {
-                IsSingles ? "YOU VS ONE AI OPPONENT" : "YOU + TWO AI TEAMMATES",
+                IsSingles ? "YOU VS ONE AI OPPONENT" : "YOU + ONE AI PARTNER VS A PAIR",
                 "AI LEVEL  ·  " + matchDifficulty.ToString().ToUpperInvariant(),
                 "RALLY WINNER SERVES NEXT",
                 "ODD  ·  LEFT SERVE     EVEN  ·  RIGHT"
@@ -2926,7 +2888,7 @@ namespace FrutigerBadminton
             GUI.color = matchWon ? new Color(.55f, 1f, .83f) : new Color(1f, .63f, .69f);
             GUI.Label(new Rect(left + 24f, top + 22f, panelWidth - 48f, 46f), matchWon ? "MATCH WON" : "MATCH LOST", scoreStyle);
             GUI.color = Color.white;
-            GUI.Label(new Rect(left + 24f, top + 72f, panelWidth - 48f, 40f), (IsSingles ? "SINGLES" : "3V3") + "   " + playerScore + "  —  " + rivalScore, scoreStyle);
+            GUI.Label(new Rect(left + 24f, top + 72f, panelWidth - 48f, 40f), (IsSingles ? "SINGLES" : "DOUBLES") + "   " + playerScore + "  —  " + rivalScore, scoreStyle);
             GUI.color = new Color(.68f, .91f, .95f);
             GUI.Label(new Rect(left + 24f, top + 119f, panelWidth - 48f, 20f), "MATCH STATS", hintStyle);
 
@@ -3044,7 +3006,7 @@ namespace FrutigerBadminton
         }
 
         enum TitleMenuPage { Home, MatchSetup, Controls, Settings }
-        enum MatchMode { Singles, ThreeVsThree }
+        enum MatchMode { Singles, Doubles }
         enum MatchDifficulty { Relaxed, Club, Elite }
         enum SoloUpgrade { AeroLaces, ExtendedSweetSpot, PartnerDrills, TurboDash, ShuttleSense, PrismStrings }
         enum ShotStyle { Clear, Drop, Drive, Smash }
