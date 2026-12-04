@@ -2257,7 +2257,8 @@ namespace FrutigerBadminton
                 if (direction == "HOLD")
                     return compact ? "SMASH IN · HOLD · TAP SHOT" : "SMASH INBOUND  ·  Hold, tap a shot";
 
-                return compact ? "SMASH IN · GO " + direction : "SMASH INBOUND  ·  Move " + direction + " to the ring";
+                return compact ? "SMASH · GO " + direction + " · TAP SHOT"
+                    : "SMASH INBOUND  ·  Move " + direction + "  ·  Tap shot";
             }
             if (servePending || !flightActive)
                 return playerServesNext ? (compact ? "SERVE NEXT" : "READY  ·  Serve next")
@@ -2519,7 +2520,7 @@ namespace FrutigerBadminton
                     move,
                     jump + "      " + dash,
                     "MOVE TO OPEN LANES  ·  SHOTS AUTO-PLACE",
-                    "RING WARMS AT REACH  ·  GOLD = SMASH  ·  TAP TO BUFFER",
+                    "RING = REACH  ·  GOLD = RIVAL SMASH  ·  TAP TO BUFFER",
                     clear + "  ·  HIGH + DEEP",
                     drop + "  ·  SOFT + SHORT",
                     drive + "  ·  FAST + FLAT",
