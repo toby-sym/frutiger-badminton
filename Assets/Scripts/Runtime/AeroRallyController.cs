@@ -2188,7 +2188,7 @@ namespace FrutigerBadminton
 
         string RallyGuidance(bool compact)
         {
-            if (playerServeReady) return compact ? "YOUR SERVE" : "SERVE  ·  Tap a shot";
+            if (playerServeReady) return compact ? "YOUR SERVE · TAP SHOT" : "SERVE  ·  Tap a shot";
             if (!shotInputBuffered && flightActive && playerMustReturn && CanPlayerReachShuttle())
                 return compact ? "HIT NOW · SHOT" : "HIT WINDOW  ·  Tap a shot";
             if (shotInputBuffered)
