@@ -1334,7 +1334,7 @@ namespace FrutigerBadminton
             AeroHitEffect.Spawn(start, ShotTint(style), style == ShotStyle.Smash ? 1.55f : style == ShotStyle.Drive ? 1.08f : .95f);
             PlayShotAudio(style);
             float duration = style == ShotStyle.Drop ? Random.Range(1.62f, 1.74f)
-                           : style == ShotStyle.Smash ? .78f
+                           : style == ShotStyle.Smash ? 1f
                            : style == ShotStyle.Drive ? Random.Range(1.27f, 1.36f)
                            : Random.Range(1.42f, 1.54f);
             Launch(start, target, duration, true, false, style);
@@ -2235,10 +2235,18 @@ namespace FrutigerBadminton
         string RallyGuidance(bool compact)
         {
             if (playerServeReady) return compact ? "YOUR SERVE · TAP SHOT" : "SERVE  ·  Tap a shot";
-            if (!shotInputBuffered && flightActive && playerMustReturn && CanPlayerReachShuttle())
-                return flightShotStyle == ShotStyle.Smash
-                    ? (compact ? "SMASH IN · HIT NOW" : "SMASH INBOUND  ·  Hit now")
-                    : (compact ? "HIT NOW · SHOT" : "HIT WINDOW  ·  Tap a shot");
+            if (flightActive && playerMustReturn && CanPlayerReachShuttle())
+            {
+                if (flightShotStyle == ShotStyle.Smash)
+                {
+                    if (shotInputBuffered && bufferedShotStyle == ShotStyle.Smash && jumpHeight < .8f)
+                        return compact ? "SMASH IN · JUMP · HIT NOW" : "SMASH INBOUND  ·  Jump, then hit now";
+
+                    return compact ? "SMASH IN · HIT NOW" : "SMASH INBOUND  ·  Hit now";
+                }
+                if (!shotInputBuffered)
+                    return compact ? "HIT NOW · SHOT" : "HIT WINDOW  ·  Tap a shot";
+            }
             if (shotInputBuffered)
             {
                 if (bufferedShotStyle == ShotStyle.Smash && jumpHeight < .8f)
