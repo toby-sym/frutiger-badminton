@@ -1348,9 +1348,11 @@ namespace FrutigerBadminton
 
         ShotStyle ChooseRivalShot()
         {
-            float smashChance = matchDifficulty == MatchDifficulty.Relaxed ? .12f
-                : matchDifficulty == MatchDifficulty.Elite ? .34f : .24f;
-            if (shuttle && shuttle.position.y >= GroundY + 2.05f && Random.value < smashChance)
+            float smashChance = matchDifficulty == MatchDifficulty.Relaxed ? .18f
+                : matchDifficulty == MatchDifficulty.Elite ? .42f : .3f;
+            // Let clear-height returns create more visible attacking chances while
+            // keeping the smash gated to a genuinely high shuttle.
+            if (shuttle && shuttle.position.y >= GroundY + 1.9f && Random.value < smashChance)
                 return ShotStyle.Smash;
 
             float dropChance = rallyHits >= 3 ? .38f : .2f;
@@ -2235,7 +2237,7 @@ namespace FrutigerBadminton
             if (playerServeReady) return compact ? "YOUR SERVE · TAP SHOT" : "SERVE  ·  Tap a shot";
             if (!shotInputBuffered && flightActive && playerMustReturn && CanPlayerReachShuttle())
                 return flightShotStyle == ShotStyle.Smash
-                    ? (compact ? "SMASH · HIT NOW" : "SMASH INBOUND  ·  Hit now")
+                    ? (compact ? "SMASH IN · HIT NOW" : "SMASH INBOUND  ·  Hit now")
                     : (compact ? "HIT NOW · SHOT" : "HIT WINDOW  ·  Tap a shot");
             if (shotInputBuffered)
             {
@@ -2257,7 +2259,7 @@ namespace FrutigerBadminton
                 if (direction == "HOLD")
                     return compact ? "SMASH IN · HOLD · TAP SHOT" : "SMASH INBOUND  ·  Hold, tap a shot";
 
-                return compact ? "SMASH · GO " + direction + " · TAP SHOT"
+                return compact ? "SMASH IN · GO " + direction + " · TAP SHOT"
                     : "SMASH INBOUND  ·  Move " + direction + "  ·  Tap shot";
             }
             if (servePending || !flightActive)
