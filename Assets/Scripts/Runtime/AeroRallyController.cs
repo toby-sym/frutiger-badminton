@@ -14,6 +14,7 @@ namespace FrutigerBadminton
         const float CourtHalfLength = 6.7f;
         const float NetHeight = 1.56f;
         const float Gravity = 9.81f;
+        const float ServeExtraArcHeight = .4f;
         const int UpgradeScoreInterval = 3;
         const int MaxUpgradeLevel = 5;
         const float CameraShakeDuration = .18f;
@@ -123,6 +124,7 @@ namespace FrutigerBadminton
         Vector3 courtCameraFollowOffset;
         float flightDuration;
         float flightElapsed;
+        float flightExtraArcHeight;
         float shuttleSpinDegreesPerSecond;
         float shuttleSpinAngle;
         float dashTime;
@@ -1250,11 +1252,15 @@ namespace FrutigerBadminton
             previousShuttlePosition = shuttle.position;
             flightElapsed += deltaTime;
             float time = Mathf.Min(flightElapsed, flightDuration);
+            float progress = flightDuration > .0001f ? Mathf.Clamp01(time / flightDuration) : 1f;
             Vector3 current = flightStart + flightVelocity * time + Vector3.down * (.5f * Gravity * time * time);
+            current.y += 4f * flightExtraArcHeight * progress * (1f - progress);
             shuttle.position = current;
             if (flightWasPlayerShot && upgradeLevels[(int)SoloUpgrade.PrismStrings] > 0)
                 SetShuttleTrailTint(PlayerShotTint(flightShotStyle));
             Vector3 velocity = flightVelocity + Vector3.down * (Gravity * time);
+            if (flightExtraArcHeight > 0f && flightDuration > .0001f)
+                velocity.y += 4f * flightExtraArcHeight / flightDuration * (1f - 2f * progress);
             if (velocity.sqrMagnitude > .01f)
             {
                 Vector3 direction = velocity.normalized;
@@ -1340,7 +1346,7 @@ namespace FrutigerBadminton
             AeroHitEffect.Spawn(start, PlayerShotTint(style), style == ShotStyle.Smash ? 1.55f : 1f);
             PlayShotAudio(style);
             TriggerShotRumble(style);
-            Launch(start, target, duration, false, true, style);
+            Launch(start, target, duration, false, true, style, ServeExtraArcHeight);
             if (playerAnimation) playerAnimation.Swing(style == ShotStyle.Smash);
             rallyHits++;
             if (style == ShotStyle.Smash) smashesHit++;
@@ -1443,7 +1449,7 @@ namespace FrutigerBadminton
             Vector3 target = new Vector3(-GetServiceCourtWorldX(false, rivalScore), GroundY + .11f, -3.9f);
             AeroHitEffect.Spawn(start, new Color(.42f, .96f, 1f), .9f);
             PlayShotAudio(ShotStyle.Clear);
-            Launch(start, target, 1f, true, false);
+            Launch(start, target, 1f, true, false, ShotStyle.Clear, ServeExtraArcHeight);
             if (rivalAnimation) rivalAnimation.Swing(false);
             ShowMessage("Return the serve.", 1.1f);
         }
@@ -1522,7 +1528,8 @@ namespace FrutigerBadminton
             return name + " · " + pace + " PACE · " + pips;
         }
 
-        void Launch(Vector3 start, Vector3 target, float duration, bool receiverIsPlayer, bool playerShot, ShotStyle style = ShotStyle.Clear)
+        void Launch(Vector3 start, Vector3 target, float duration, bool receiverIsPlayer, bool playerShot,
+            ShotStyle style = ShotStyle.Clear, float extraArcHeight = 0f)
         {
             playerServeReady = false;
             flightStart = start;
@@ -1536,6 +1543,7 @@ namespace FrutigerBadminton
                 duration *= Mathf.Lerp(1f, .875f, upgradeLevels[(int)SoloUpgrade.PrismStrings] / (float)MaxUpgradeLevel);
             flightDuration = duration;
             flightElapsed = 0f;
+            flightExtraArcHeight = Mathf.Max(0f, extraArcHeight);
             playerMustReturn = receiverIsPlayer;
             flightWasPlayerShot = playerShot;
             flightShotStyle = style;
