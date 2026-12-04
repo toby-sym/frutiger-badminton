@@ -23,7 +23,7 @@ namespace FrutigerBadminton
         const string MusicVolumePreference = "Frutiger.MusicVolume";
         const string SfxVolumePreference = "Frutiger.SfxVolume";
         static readonly Rect ControlsPanelRect = new Rect(16f, 16f, 320f, 360f);
-        static readonly Rect CompactControlsPanelRect = new Rect(16f, 16f, 260f, 152f);
+        static readonly Rect CompactControlsPanelRect = new Rect(16f, 16f, 260f, 176f);
         static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         static readonly int ColorId = Shader.PropertyToID("_Color");
         static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
@@ -2300,17 +2300,21 @@ namespace FrutigerBadminton
             DrawShotControlRow(28f, 88f, 236f,
                 controllerConnected ? "B drive" : "F drive", ShotStyle.Drive,
                 controllerConnected ? "Y smash" : "R smash", ShotStyle.Smash);
+            GUI.color = new Color(.68f, .89f, .93f);
+            GUI.Label(new Rect(28f, 110f, 236f, 20f),
+                controllerConnected ? "STICK MOVE · A JUMP" : "WASD MOVE · SPACE JUMP", hintStyle);
             GUI.color = new Color(.78f, .95f, .97f);
             float dashDuration = Mathf.Max(.55f, 1.05f - upgradeLevels[(int)SoloUpgrade.TurboDash] * .1f);
             float dashReady = 1f - Mathf.Clamp01(dashCooldown / dashDuration);
-            GUI.Label(new Rect(28f, 110f, 236f, 20f),
+            GUI.Label(new Rect(28f, 132f, 236f, 20f),
                 (controllerConnected ? "RB" : "SHIFT") + "  AERO DASH  " + (dashCooldown <= 0f ? "READY" : "RECHARGING"), hintStyle);
             GUI.color = new Color(.04f, .18f, .23f, .95f);
-            GUI.DrawTexture(new Rect(28f, 131f, 236f, 5f), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(28f, 153f, 236f, 5f), Texture2D.whiteTexture);
             GUI.color = Color.Lerp(new Color(1f, .56f, .53f), new Color(.3f, 1f, .82f), dashReady);
-            GUI.DrawTexture(new Rect(28f, 131f, 236f * dashReady, 5f), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(28f, 153f, 236f * dashReady, 5f), Texture2D.whiteTexture);
             GUI.color = new Color(.68f, .89f, .93f);
-            GUI.Label(new Rect(28f, 142f, 236f, 20f), controllerConnected ? "SELECT  SHOW CONTROLS" : "F1  SHOW CONTROLS", hintStyle);
+            GUI.Label(new Rect(28f, 164f, 236f, 20f), controllerConnected
+                ? "SELECT CONTROLS · START PAUSE" : "F1 CONTROLS · ESC PAUSE", hintStyle);
             GUI.color = Color.white;
         }
 
