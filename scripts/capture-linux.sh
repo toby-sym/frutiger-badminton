@@ -101,7 +101,7 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
   import -window root "$capture_dir/racket-swing.png"
   # Exercise keyboard-only clear, drop and smash inputs across the first incoming
   # shot, capturing each buffered cue while the shuttle approaches the player.
-  sleep 5.5
+  sleep 1.8
   # Follow the live movement cue with keyboard input until the contact window opens.
   # This is a scripted input check; it does not measure Windows input feel.
   contact_window_found=0
@@ -130,18 +130,23 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
 
     if [[ -n "$move_key" ]]; then
       xdotool keydown --clearmodifiers "$move_key"
-      sleep .04
+      # Keep movement active long enough for a slow software-rendered frame
+      # to read it before the next OCR check.
+      sleep .12
       if (( dash_used == 0 )); then
         xdotool keydown Shift_L
-        sleep .16
+        sleep .25
         xdotool keyup Shift_L
         dash_used=1
       else
-        sleep .2
+        sleep .58
       fi
       xdotool keyup "$move_key"
+      # Try a buffered clear at the end of each guided approach. The HUD still
+      # decides whether the player actually reached the shuttle.
+      xdotool key --clearmodifiers q
     else
-      sleep .2
+      sleep .35
     fi
     sleep .05
   done
