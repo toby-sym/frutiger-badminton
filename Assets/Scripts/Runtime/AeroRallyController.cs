@@ -509,7 +509,7 @@ namespace FrutigerBadminton
             int step = direction < 0 ? -1 : 1;
             if (option == 0)
             {
-                matchMode = IsSingles ? MatchMode.ThreeVsThree : MatchMode.Singles;
+                matchMode = IsSingles ? MatchMode.Doubles : MatchMode.Singles;
                 ApplyRosterVisibility();
                 PlayerPrefs.SetInt("Frutiger.MatchMode", (int)matchMode);
             }
