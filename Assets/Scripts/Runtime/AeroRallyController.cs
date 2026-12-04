@@ -2147,7 +2147,7 @@ namespace FrutigerBadminton
                 GUI.Label(new Rect(104f, 192f, 220f, 18f), "Fast + flat  ·  Jump first", hintStyle);
                 GUI.color = RallyGuidanceColor();
                 GUI.Label(new Rect(28f, 214f, 298f, 22f), RallyGuidance(false), labelStyle);
-                DrawShotBufferMeter(new Rect(28f, 236f, 298f, 3f));
+                DrawShotBufferMeter(new Rect(28f, 236f, 298f, 5f));
                 GUI.color = new Color(.64f, .84f, .88f);
                 GUI.Label(new Rect(28f, 242f, 298f, 18f), "FIRST TO " + pointsToWin + "  ·  WIN BY 2", hintStyle);
                 GUI.Label(new Rect(28f, 260f, 298f, 18f), "ODD LEFT  ·  EVEN RIGHT", hintStyle);
@@ -2319,7 +2319,7 @@ namespace FrutigerBadminton
             GUI.Label(new Rect(28f, 22f, 236f, 24f), "FRUTIGER BADMINTON", labelStyle);
             GUI.color = RallyGuidanceColor();
             GUI.Label(new Rect(28f, 46f, 236f, 20f), RallyGuidance(true), hintStyle);
-            DrawShotBufferMeter(new Rect(28f, 66f, 236f, 3f));
+            DrawShotBufferMeter(new Rect(28f, 66f, 236f, 5f));
             DrawShotControlRow(28f, 72f, 236f,
                 controllerConnected ? "LB clear" : "Q/LMB clear", ShotStyle.Clear,
                 controllerConnected ? "X drop" : "E/RMB drop", ShotStyle.Drop);
