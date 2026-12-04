@@ -1352,7 +1352,7 @@ namespace FrutigerBadminton
                 : matchDifficulty == MatchDifficulty.Elite ? .5f : .38f;
             // Let clear-height returns create more visible attacking chances while
             // keeping the smash gated to a genuinely high shuttle.
-            if (shuttle && shuttle.position.y >= GroundY + 1.9f && Random.value < smashChance)
+            if (shuttle && shuttle.position.y >= GroundY + 1.65f && Random.value < smashChance)
                 return ShotStyle.Smash;
 
             float dropChance = rallyHits >= 3 ? .38f : .2f;
