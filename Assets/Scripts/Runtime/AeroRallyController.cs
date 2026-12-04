@@ -31,7 +31,7 @@ namespace FrutigerBadminton
         const string SfxVolumePreference = "Frutiger.SfxVolume";
         static readonly int[] MatchPointTargets = { 11, 15, 21 };
         static readonly Rect ControlsPanelRect = new Rect(16f, 16f, 320f, 360f);
-        static readonly Rect CompactControlsPanelRect = new Rect(16f, 16f, 300f, 138f);
+        static readonly Rect CompactControlsPanelRect = new Rect(16f, 16f, 300f, 134f);
         static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         static readonly int ColorId = Shader.PropertyToID("_Color");
         static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
@@ -106,7 +106,6 @@ namespace FrutigerBadminton
         GUIStyle titleStyle;
         GUIStyle titleEyebrowStyle;
         GUIStyle titleSubtitleStyle;
-        GUIStyle titleBodyStyle;
         GUIStyle titleButtonStyle;
 
         Vector3 flightStart;
@@ -171,6 +170,7 @@ namespace FrutigerBadminton
         bool servePending;
         bool isDashing;
         bool isPaused;
+        bool pauseGuideActive;
         bool titleScreenActive = true;
         bool upgradeDraftActive;
         bool matchComplete;
@@ -242,7 +242,7 @@ namespace FrutigerBadminton
             if (musicVolume > .001f) lastMusicVolume = musicVolume;
             if (sfxVolume > .001f) lastSfxVolume = sfxVolume;
             courtLevelView = PlayerPrefs.GetInt("Frutiger.CourtLevelView", 1) != 0;
-            showControls = PlayerPrefs.GetInt("Frutiger.ShowControls", 1) != 0;
+            showControls = PlayerPrefs.GetInt("Frutiger.ShowControls", 0) != 0;
             matchMode = (MatchMode)Mathf.Clamp(PlayerPrefs.GetInt("Frutiger.MatchMode", (int)MatchMode.Singles), 0, 1);
             matchDifficulty = (MatchDifficulty)Mathf.Clamp(PlayerPrefs.GetInt("Frutiger.MatchDifficulty", (int)MatchDifficulty.Relaxed), 0, 2);
             int savedMatchPoints = PlayerPrefs.GetInt("Frutiger.MatchPoints", 21);
@@ -302,7 +302,11 @@ namespace FrutigerBadminton
             }
             bool pausePressed = Input.GetKeyDown(KeyCode.Escape)
                 || (gamepad != null && gamepad.startButton.wasPressedThisFrame);
-            if (pausePressed && !titleScreenActive && !upgradeDraftActive && !matchComplete) SetPaused(!isPaused);
+            if (pausePressed && !titleScreenActive && !upgradeDraftActive && !matchComplete)
+            {
+                if (isPaused && pauseGuideActive) pauseGuideActive = false;
+                else SetPaused(!isPaused);
+            }
 
             float deltaTime = Mathf.Min(Time.deltaTime, .05f);
             UpdateControllerRumble(Mathf.Min(Time.unscaledDeltaTime, .05f));
@@ -1769,6 +1773,7 @@ namespace FrutigerBadminton
         {
             isPaused = paused;
             if (paused) pauseMenuSelection = 0;
+            pauseGuideActive = false;
             Time.timeScale = paused ? 0f : 1f;
             if (rallyAudio)
             {
@@ -1780,14 +1785,19 @@ namespace FrutigerBadminton
         void HandlePauseMenuInput()
         {
             Gamepad gamepad = Gamepad.current;
-            ReadMenuNavigation(gamepad, out bool up, out bool down, out bool left, out bool right);
-            if (up) pauseMenuSelection = (pauseMenuSelection + 2) % 3;
-            else if (down) pauseMenuSelection = (pauseMenuSelection + 1) % 3;
-
             bool confirm = Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)
                 || (gamepad != null && gamepad.buttonSouth.wasPressedThisFrame);
             bool back = Input.GetKeyDown(KeyCode.Escape)
                 || (gamepad != null && gamepad.buttonEast.wasPressedThisFrame);
+            if (pauseGuideActive)
+            {
+                if (back || confirm) pauseGuideActive = false;
+                return;
+            }
+
+            ReadMenuNavigation(gamepad, out bool up, out bool down, out bool left, out bool right);
+            if (up) pauseMenuSelection = (pauseMenuSelection + 3) % 4;
+            else if (down) pauseMenuSelection = (pauseMenuSelection + 1) % 4;
             if (back)
             {
                 SetPaused(false);
@@ -1800,6 +1810,7 @@ namespace FrutigerBadminton
         {
             if (option == 0) SetPaused(false);
             else if (option == 1) StartNewMatch();
+            else if (option == 2) pauseGuideActive = true;
             else ReturnToTitle();
         }
 
@@ -2283,11 +2294,6 @@ namespace FrutigerBadminton
                     fontSize = 24,
                     alignment = TextAnchor.MiddleCenter
                 };
-                titleBodyStyle = new GUIStyle(labelStyle)
-                {
-                    fontSize = 15,
-                    alignment = TextAnchor.MiddleCenter
-                };
                 titleButtonStyle = new GUIStyle(GUI.skin.button)
                 {
                     fontSize = 17,
@@ -2306,7 +2312,6 @@ namespace FrutigerBadminton
                 titleStyle.normal.textColor = Color.white;
                 titleEyebrowStyle.normal.textColor = new Color(.47f, 1f, .94f);
                 titleSubtitleStyle.normal.textColor = new Color(.49f, 1f, .94f);
-                titleBodyStyle.normal.textColor = new Color(.78f, .95f, .98f);
                 titleButtonStyle.normal.textColor = new Color(.02f, .18f, .2f);
                 titleButtonStyle.hover.textColor = new Color(.02f, .18f, .2f);
                 titleButtonStyle.active.textColor = new Color(.02f, .18f, .2f);
@@ -2321,11 +2326,12 @@ namespace FrutigerBadminton
             }
 
             bool controllerConnected = Gamepad.current != null;
-            if (showControls)
+            bool rallyHudVisible = !matchComplete && !isPaused && !upgradeDraftActive;
+            if (rallyHudVisible && showControls)
             {
                 DrawGlassPanel(ControlsPanelRect, new Color(.035f, .19f, .25f, .94f), new Color(.01f, .065f, .12f, .95f));
                 GUI.color = new Color(.49f, 1f, .94f);
-                GUI.Label(new Rect(28f, 22f, 298f, 24f), "FRUTIGER BADMINTON", labelStyle);
+                GUI.Label(new Rect(28f, 22f, 298f, 24f), "RALLY GUIDE", labelStyle);
                 GUI.color = new Color(.67f, .86f, .9f);
                 GUI.Label(new Rect(28f, 46f, 298f, 20f), ControlsHudTitle(controllerConnected), hintStyle);
                 GUI.Label(new Rect(28f, 72f, 66f, 22f), "MOVE", hintStyle);
@@ -2361,33 +2367,36 @@ namespace FrutigerBadminton
                 GUI.color = Color.white;
                 GUI.Label(new Rect(28f, 318f, 298f, 20f), controllerConnected ? "START  PAUSE   /   A SELECT" : "ESC  PAUSE   /   ENTER SELECT", hintStyle);
             }
-            else DrawCompactControls(controllerConnected);
+            else if (rallyHudVisible) DrawCompactControls(controllerConnected);
 
-            float scorePulse = Mathf.Clamp01(1f - (Time.unscaledTime - scorePulseStart) / .72f);
-            Color scorePanel = Color.Lerp(new Color(.02f, .23f, .29f, .9f),
-                new Color(scorePulseColor.r * .34f, scorePulseColor.g * .34f, scorePulseColor.b * .34f, .98f), scorePulse);
-            float scoreLeft = Mathf.Max(16f, Screen.width - 388f);
-            bool playerServing = playerServesNext;
-            Color scoreTop = new Color(Mathf.Min(1f, scorePanel.r + .05f), Mathf.Min(1f, scorePanel.g + .08f),
-                Mathf.Min(1f, scorePanel.b + .08f), scorePanel.a);
-            DrawGlassPanel(new Rect(scoreLeft, 16f, 372f, 76f), scoreTop, scorePanel);
-            GUI.color = new Color(.45f, 1f, .91f);
-            GUI.Label(new Rect(scoreLeft + 18f, 18f, 128f, 20f),
-                playerServing ? "AQUA  ·  SERVING" : "AQUA  ·  YOU", scoreTeamStyle);
-            GUI.color = Color.Lerp(Color.white, scorePulseColor, scorePulse * .48f);
-            scoreStyle.fontSize = 21 + Mathf.RoundToInt(4f * scorePulse);
-            GUI.Label(new Rect(scoreLeft + 21f, 36f, 122f, 30f), playerScore.ToString(), scoreStyle);
-            GUI.Label(new Rect(scoreLeft + 145f, 34f, 82f, 32f), "—", scoreStyle);
-            GUI.Label(new Rect(scoreLeft + 229f, 36f, 122f, 30f), rivalScore.ToString(), scoreStyle);
-            scoreStyle.fontSize = 21;
-            GUI.color = new Color(1f, .67f, .74f);
-            GUI.Label(new Rect(scoreLeft + 226f, 18f, 128f, 20f),
-                !playerServing ? "CORAL  ·  SERVING" : "CORAL  ·  AI", scoreTeamStyle);
-            GUI.color = new Color(.74f, .91f, .94f);
-            string serverCourt = playerServing ? GetServiceCourtName(playerScore) : GetServiceCourtName(rivalScore);
-            GUI.Label(new Rect(scoreLeft + 12f, 64f, 348f, 20f),
-                MatchHudSummary() + "   ·   SERVE " + serverCourt, scoreTeamStyle);
-            GUI.color = Color.white;
+            if (rallyHudVisible)
+            {
+                float scorePulse = Mathf.Clamp01(1f - (Time.unscaledTime - scorePulseStart) / .72f);
+                Color scorePanel = Color.Lerp(new Color(.02f, .23f, .29f, .9f),
+                    new Color(scorePulseColor.r * .34f, scorePulseColor.g * .34f, scorePulseColor.b * .34f, .98f), scorePulse);
+                float scoreLeft = Mathf.Max(16f, Screen.width - 388f);
+                bool playerServing = playerServesNext;
+                Color scoreTop = new Color(Mathf.Min(1f, scorePanel.r + .05f), Mathf.Min(1f, scorePanel.g + .08f),
+                    Mathf.Min(1f, scorePanel.b + .08f), scorePanel.a);
+                DrawGlassPanel(new Rect(scoreLeft, 16f, 372f, 76f), scoreTop, scorePanel);
+                GUI.color = new Color(.45f, 1f, .91f);
+                GUI.Label(new Rect(scoreLeft + 18f, 18f, 128f, 20f),
+                    playerServing ? "AQUA  ·  SERVING" : "AQUA  ·  YOU", scoreTeamStyle);
+                GUI.color = Color.Lerp(Color.white, scorePulseColor, scorePulse * .48f);
+                scoreStyle.fontSize = 21 + Mathf.RoundToInt(4f * scorePulse);
+                GUI.Label(new Rect(scoreLeft + 21f, 36f, 122f, 30f), playerScore.ToString(), scoreStyle);
+                GUI.Label(new Rect(scoreLeft + 145f, 34f, 82f, 32f), "—", scoreStyle);
+                GUI.Label(new Rect(scoreLeft + 229f, 36f, 122f, 30f), rivalScore.ToString(), scoreStyle);
+                scoreStyle.fontSize = 21;
+                GUI.color = new Color(1f, .67f, .74f);
+                GUI.Label(new Rect(scoreLeft + 226f, 18f, 128f, 20f),
+                    !playerServing ? "CORAL  ·  SERVING" : "CORAL  ·  AI", scoreTeamStyle);
+                GUI.color = new Color(.74f, .91f, .94f);
+                string serverCourt = playerServing ? GetServiceCourtName(playerScore) : GetServiceCourtName(rivalScore);
+                GUI.Label(new Rect(scoreLeft + 12f, 64f, 348f, 20f),
+                    (IsSingles ? "SINGLES" : "DOUBLES") + "   ·   SERVE " + serverCourt, scoreTeamStyle);
+                GUI.color = Color.white;
+            }
 
             if (matchComplete) DrawMatchEnd(controllerConnected);
             else if (upgradeDraftActive) DrawUpgradeDraft(controllerConnected);
@@ -2514,16 +2523,9 @@ namespace FrutigerBadminton
             }
         }
 
-        string MatchHudSummary()
-        {
-            return (IsSingles ? "SINGLES" : "DOUBLES") + "  /  FIRST TO " + pointsToWin + "  /  " + matchDifficulty.ToString().ToUpperInvariant();
-        }
-
         string ControlsHudTitle(bool controllerConnected)
         {
-            string format = IsSingles ? "SINGLES" : "DOUBLES";
-            string hideKey = controllerConnected ? "SELECT: HIDE" : "F1: HIDE";
-            return format + "  ·  " + matchDifficulty.ToString().ToUpperInvariant() + "  ·  " + hideKey;
+            return controllerConnected ? "SELECT TO CLOSE" : "F1 TO CLOSE";
         }
 
         int GetMatchScoreCap()
@@ -2534,26 +2536,24 @@ namespace FrutigerBadminton
         void DrawCompactControls(bool controllerConnected)
         {
             DrawGlassPanel(CompactControlsPanelRect, new Color(.035f, .19f, .25f, .94f), new Color(.01f, .065f, .12f, .95f));
-            GUI.color = new Color(.49f, 1f, .94f);
-            GUI.Label(new Rect(28f, 20f, 276f, 22f), "RALLY", titleEyebrowStyle);
             GUI.color = RallyGuidanceColor();
-            GUI.Label(new Rect(28f, 40f, 276f, 23f), RallyGuidance(true), labelStyle);
-            DrawShotBufferMeter(new Rect(28f, 64f, 276f, 4f));
-            DrawShotControlRow(28f, 72f, 276f,
+            GUI.Label(new Rect(28f, 22f, 276f, 23f), RallyGuidance(true), labelStyle);
+            if (shotInputBuffered) DrawShotBufferMeter(new Rect(28f, 48f, 276f, 4f));
+            DrawShotControlRow(28f, 57f, 276f,
                 controllerConnected ? "LB clear" : "Q/LMB clear", ShotStyle.Clear,
                 controllerConnected ? "X drop" : "E/RMB drop", ShotStyle.Drop);
-            DrawShotControlRow(28f, 91f, 276f,
+            DrawShotControlRow(28f, 76f, 276f,
                 controllerConnected ? "B drive" : "F drive", ShotStyle.Drive,
                 controllerConnected ? "Y smash" : "R smash", ShotStyle.Smash);
             GUI.color = new Color(.68f, .89f, .93f);
-            GUI.Label(new Rect(28f, 111f, 276f, 18f), controllerConnected
+            GUI.Label(new Rect(28f, 97f, 276f, 18f), controllerConnected
                 ? "STICK MOVE · A JUMP · RB DASH"
                 : "WASD MOVE · SPACE JUMP · SHIFT DASH", hintStyle);
             bool dashReady = dashCooldown <= 0f;
             GUI.color = dashReady ? new Color(.58f, 1f, .84f) : new Color(.94f, .79f, .68f);
             string dashCue = (controllerConnected ? "RB " : "SHIFT ") + (dashReady ? "READY" : "CHARGING")
                 + (controllerConnected ? " · SELECT GUIDE · START PAUSE" : " · F1 GUIDE · ESC PAUSE");
-            GUI.Label(new Rect(28f, 129f, 276f, 18f), dashCue, hintStyle);
+            GUI.Label(new Rect(28f, 115f, 276f, 18f), dashCue, hintStyle);
             GUI.color = Color.white;
         }
 
@@ -2627,97 +2627,59 @@ namespace FrutigerBadminton
             GUI.color = new Color(.015f, .075f, .16f, .2f);
             GUI.DrawTexture(new Rect(0f, 0f, viewWidth, viewHeight), Texture2D.whiteTexture);
 
-            float panelWidth = Mathf.Min(1080f, viewWidth - 48f);
-            float panelHeight = Mathf.Min(620f, viewHeight - 64f);
+            float panelWidth = Mathf.Min(960f, viewWidth - 48f);
+            float panelHeight = Mathf.Min(560f, viewHeight - 64f);
             float left = (viewWidth - panelWidth) * .5f;
             float top = (viewHeight - panelHeight) * .5f;
-            float mainWidth = (panelWidth - 20f) * .58f;
-            float sideWidth = panelWidth - mainWidth - 20f;
-            titleStyle.fontSize = Mathf.Clamp(Mathf.RoundToInt(mainWidth * .09f), 36, 56);
-            Rect mainPanel = new Rect(left, top, mainWidth, panelHeight);
-            Rect sidePanel = new Rect(left + mainWidth + 20f, top, sideWidth, panelHeight);
+            titleStyle.fontSize = Mathf.Clamp(Mathf.RoundToInt(panelWidth * .06f), 38, 54);
+            Rect panel = new Rect(left, top, panelWidth, panelHeight);
+            DrawGlassPanel(panel, new Color(.045f, .25f, .32f, .94f), new Color(.012f, .075f, .14f, .95f));
 
-            DrawGlassPanel(mainPanel, new Color(.045f, .25f, .32f, .94f), new Color(.012f, .075f, .14f, .95f));
-            DrawGlassPanel(sidePanel, new Color(.08f, .33f, .39f, .90f), new Color(.02f, .12f, .19f, .92f));
-
-            GUI.color = new Color(.48f, 1f, .94f);
-            GUI.Label(new Rect(mainPanel.x + 36f, top + 28f, mainWidth - 72f, 22f),
-                "ABOVE THE CLOUDLINE  /  ARCADE BADMINTON", titleEyebrowStyle);
             GUI.color = Color.white;
-            GUI.Label(new Rect(mainPanel.x + 30f, top + 62f, mainWidth - 60f, 64f), "FRUTIGER", titleStyle);
             GUI.color = new Color(.49f, 1f, .94f);
-            GUI.Label(new Rect(mainPanel.x + 36f, top + 122f, mainWidth - 72f, 36f), "BADMINTON", titleSubtitleStyle);
-            GUI.color = new Color(.82f, .96f, .99f);
-            GUI.Label(new Rect(mainPanel.x + 36f, top + 170f, mainWidth - 72f, 26f),
-                "Own the flight. Build the rally.", titleBodyStyle);
+            GUI.Label(new Rect(panel.x + 32f, top + 30f, panel.width - 64f, 62f), "FRUTIGER BADMINTON", titleStyle);
+            GUI.color = new Color(.67f, .9f, .94f);
+            GUI.Label(new Rect(panel.x + 32f, top + 96f, panel.width - 64f, 20f), "ABOVE THE CLOUDS", titleEyebrowStyle);
             GUI.color = new Color(.27f, .7f, .78f, .72f);
-            GUI.DrawTexture(new Rect(mainPanel.x + 36f, top + 215f, mainWidth - 72f, 1f), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(panel.x + 40f, top + 138f, panel.width - 80f, 1f), Texture2D.whiteTexture);
+            float buttonLeft = panel.x + 44f;
+            float buttonWidth = panel.width - 88f;
 
             if (titleMenuPage == TitleMenuPage.Home)
             {
-                GUI.color = new Color(.58f, .86f, .91f);
-                GUI.Label(new Rect(mainPanel.x + 36f, top + 232f, mainWidth - 72f, 24f), "STEP ON COURT", hintStyle);
-                float buttonWidth = mainWidth - 72f;
-                if (DrawTitleButton(new Rect(mainPanel.x + 36f, top + 266f, buttonWidth, 60f), "PLAY " + (IsSingles ? "SINGLES" : "DOUBLES"), titleMenuSelection == 0))
+                if (DrawTitleButton(new Rect(buttonLeft, top + 180f, buttonWidth, 64f), "PLAY " + (IsSingles ? "SINGLES" : "DOUBLES"), titleMenuSelection == 0))
                     StartRally();
 
                 float smallWidth = (buttonWidth - 12f) * .5f;
-                if (DrawTitleButton(new Rect(mainPanel.x + 36f, top + 340f, smallWidth, 52f), "MATCH SETUP", titleMenuSelection == 1))
+                if (DrawTitleButton(new Rect(buttonLeft, top + 264f, smallWidth, 52f), "MATCH SETUP", titleMenuSelection == 1))
                 {
                     titleMenuPage = TitleMenuPage.MatchSetup;
                     titleMenuSelection = 0;
                 }
-                if (DrawTitleButton(new Rect(mainPanel.x + 36f + smallWidth + 12f, top + 340f, smallWidth, 52f), "HOW TO PLAY", titleMenuSelection == 2))
+                if (DrawTitleButton(new Rect(buttonLeft + smallWidth + 12f, top + 264f, smallWidth, 52f), "HOW TO PLAY", titleMenuSelection == 2))
                 {
                     titleMenuPage = TitleMenuPage.Controls;
                     titleMenuSelection = 0;
                 }
-                if (DrawTitleButton(new Rect(mainPanel.x + 36f, top + 406f, smallWidth, 48f), "SETTINGS", titleMenuSelection == 3))
+                if (DrawTitleButton(new Rect(buttonLeft, top + 326f, smallWidth, 48f), "SETTINGS", titleMenuSelection == 3))
                 {
                     titleMenuPage = TitleMenuPage.Settings;
                     titleMenuSelection = 0;
                 }
-                if (DrawTitleButton(new Rect(mainPanel.x + 36f + smallWidth + 12f, top + 406f, smallWidth, 48f), "EXIT GAME", titleMenuSelection == 4))
+                if (DrawTitleButton(new Rect(buttonLeft + smallWidth + 12f, top + 326f, smallWidth, 48f), "EXIT GAME", titleMenuSelection == 4))
                     Application.Quit();
 
                 GUI.color = new Color(.64f, .86f, .9f);
-                GUI.Label(new Rect(mainPanel.x + 36f, top + panelHeight - 52f, buttonWidth, 24f),
-                    controllerConnected ? "STICK / D-PAD NAVIGATE     A SELECT" : "ARROWS / WASD NAVIGATE     ENTER SELECT",
+                GUI.Label(new Rect(buttonLeft, top + panelHeight - 44f, buttonWidth, 22f),
+                    controllerConnected ? "STICK / D-PAD  ·  A SELECT" : "ARROWS / WASD  ·  ENTER SELECT",
                     hintStyle);
             }
             else if (titleMenuPage == TitleMenuPage.Controls)
             {
                 GUI.color = Color.white;
-                GUI.Label(new Rect(mainPanel.x + 36f, top + 238f, mainWidth - 72f, 34f), "RALLY CONTROLS", titleSubtitleStyle);
-                string move = controllerConnected ? "LEFT STICK / D-PAD     MOVE" : "WASD / ARROWS     MOVE";
-                string jump = controllerConnected ? "A     JUMP" : "SPACE     JUMP";
-                string dash = controllerConnected ? "RB     AERO DASH" : "SHIFT     AERO DASH";
-                string clear = controllerConnected ? "LB     CLEAR" : "Q / LEFT CLICK     CLEAR";
-                string drop = controllerConnected ? "X     DROP" : "E / RIGHT CLICK     DROP";
-                string drive = controllerConnected ? "B     DRIVE" : "F     DRIVE";
-                string smash = controllerConnected ? "Y     AIR SMASH" : "R     AIR SMASH";
-                string[] controls =
-                {
-                    move,
-                    jump + "      " + dash,
-                    "MOVE TO OPEN LANES  ·  SHOTS AUTO-PLACE",
-                    "RING = REACH  ·  GOLD = RIVAL SMASH  ·  TAP TO BUFFER",
-                    clear + "  ·  HIGH + DEEP",
-                    drop + "  ·  SOFT + SHORT",
-                    drive + "  ·  FAST + FLAT",
-                    smash + "  ·  JUMP FIRST"
-                };
-                for (int i = 0; i < controls.Length; i++)
-                {
-                    GUI.color = i >= 4 ? ShotTint((ShotStyle)(i - 4)) : new Color(.66f, .91f, .94f);
-                    GUI.Label(new Rect(mainPanel.x + 40f, top + 277f + i * 26f, mainWidth - 80f, 25f), controls[i], labelStyle);
-                }
-                GUI.color = new Color(.69f, .92f, .95f);
-                GUI.Label(new Rect(mainPanel.x + 40f, top + 484f, mainWidth - 80f, 20f),
-                    "FIRST TO " + pointsToWin + "  ·  WIN BY TWO", hintStyle);
-                GUI.Label(new Rect(mainPanel.x + 40f, top + 504f, mainWidth - 80f, 20f),
-                    "RALLY WINNER SERVES  ·  ODD LEFT  ·  EVEN RIGHT", hintStyle);
-                if (DrawTitleButton(new Rect(mainPanel.x + 36f, top + 532f, mainWidth - 72f, 44f), "BACK TO MENU", true))
+                GUI.Label(new Rect(buttonLeft, top + 160f, buttonWidth, 34f), "HOW TO PLAY", titleSubtitleStyle);
+                DrawRallyGuideContents(new Rect(buttonLeft + 4f, top + 204f, buttonWidth - 8f, 240f), controllerConnected);
+                if (DrawTitleButton(new Rect(buttonLeft, top + 464f, buttonWidth, 44f), "BACK TO MENU", true))
                 {
                     titleMenuPage = TitleMenuPage.Home;
                     titleMenuSelection = 0;
@@ -2726,94 +2688,81 @@ namespace FrutigerBadminton
             else if (titleMenuPage == TitleMenuPage.MatchSetup)
             {
                 GUI.color = Color.white;
-                GUI.Label(new Rect(mainPanel.x + 36f, top + 238f, mainWidth - 72f, 34f), "MATCH SETUP", titleSubtitleStyle);
-                float buttonWidth = mainWidth - 72f;
-                string mode = IsSingles ? "MODE     SINGLES  ·  1 VS 1" : "MODE     DOUBLES  ·  2 VS 2";
-                string difficulty = "AI LEVEL     " + DifficultyPaceSummary();
-                string scoring = pointsToWin == 11 ? "POINTS     QUICK · FIRST TO 11" : "POINTS     FIRST TO " + pointsToWin;
-                if (DrawTitleButton(new Rect(mainPanel.x + 36f, top + 282f, buttonWidth, 50f), mode, titleMenuSelection == 0))
+                GUI.Label(new Rect(buttonLeft, top + 160f, buttonWidth, 34f), "MATCH SETUP", titleSubtitleStyle);
+                string mode = IsSingles ? "SINGLES  ·  1 VS 1" : "DOUBLES  ·  2 VS 2";
+                string difficulty = "AI  ·  " + DifficultyPaceSummary();
+                string scoring = pointsToWin == 11 ? "QUICK MATCH  ·  FIRST TO 11" : "FIRST TO " + pointsToWin;
+                if (DrawTitleButton(new Rect(buttonLeft, top + 202f, buttonWidth, 46f), mode, titleMenuSelection == 0))
                     ToggleMatchOption(0);
-                if (DrawTitleButton(new Rect(mainPanel.x + 36f, top + 344f, buttonWidth, 50f), difficulty, titleMenuSelection == 1))
+                if (DrawTitleButton(new Rect(buttonLeft, top + 256f, buttonWidth, 46f), difficulty, titleMenuSelection == 1))
                     ToggleMatchOption(1);
-                if (DrawTitleButton(new Rect(mainPanel.x + 36f, top + 406f, buttonWidth, 50f), scoring, titleMenuSelection == 2))
+                if (DrawTitleButton(new Rect(buttonLeft, top + 310f, buttonWidth, 46f), scoring, titleMenuSelection == 2))
                     ToggleMatchOption(2);
-                if (DrawTitleButton(new Rect(mainPanel.x + 36f, top + 468f, buttonWidth, 48f), "START MATCH", titleMenuSelection == 3))
+                if (DrawTitleButton(new Rect(buttonLeft, top + 374f, buttonWidth, 46f), "START MATCH", titleMenuSelection == 3))
                     StartRally();
-                if (DrawTitleButton(new Rect(mainPanel.x + 36f, top + 524f, buttonWidth, 44f), "BACK TO MENU", titleMenuSelection == 4))
+                if (DrawTitleButton(new Rect(buttonLeft, top + 430f, buttonWidth, 42f), "BACK", titleMenuSelection == 4))
                 {
                     titleMenuPage = TitleMenuPage.Home;
                     titleMenuSelection = 0;
                 }
                 GUI.color = new Color(.66f, .91f, .94f);
-                GUI.Label(new Rect(mainPanel.x + 36f, top + 574f, buttonWidth, 24f), "LEFT / RIGHT TO CHANGE  ·  ENTER / A TO SELECT", hintStyle);
+                GUI.Label(new Rect(buttonLeft, top + panelHeight - 44f, buttonWidth, 22f),
+                    controllerConnected ? "LEFT / RIGHT CHANGE  ·  A SELECT" : "LEFT / RIGHT CHANGE  ·  ENTER SELECT", hintStyle);
             }
             else
             {
                 GUI.color = Color.white;
-                GUI.Label(new Rect(mainPanel.x + 36f, top + 238f, mainWidth - 72f, 34f), "SOUND & DISPLAY", titleSubtitleStyle);
+                GUI.Label(new Rect(buttonLeft, top + 160f, buttonWidth, 34f), "SOUND & DISPLAY", titleSubtitleStyle);
                 string display = Screen.fullScreen ? "DISPLAY     FULLSCREEN" : "DISPLAY     WINDOWED";
                 string cameraView = courtLevelView ? "CAMERA     COURT LEVEL" : "CAMERA     OVERVIEW";
-                float buttonWidth = mainWidth - 72f;
-                DrawVolumeSetting(new Rect(mainPanel.x + 36f, top + 282f, buttonWidth, 50f), "MUSIC", 0, ref musicVolume);
-                DrawVolumeSetting(new Rect(mainPanel.x + 36f, top + 344f, buttonWidth, 50f), "SOUND FX", 1, ref sfxVolume);
-                if (DrawTitleButton(new Rect(mainPanel.x + 36f, top + 406f, buttonWidth, 50f), display, titleMenuSelection == 2))
+                DrawVolumeSetting(new Rect(buttonLeft, top + 202f, buttonWidth, 46f), "MUSIC", 0, ref musicVolume);
+                DrawVolumeSetting(new Rect(buttonLeft, top + 256f, buttonWidth, 46f), "SOUND FX", 1, ref sfxVolume);
+                if (DrawTitleButton(new Rect(buttonLeft, top + 310f, buttonWidth, 46f), display, titleMenuSelection == 2))
                 {
                     titleMenuSelection = 2;
                     ToggleSetting(2);
                 }
-                if (DrawTitleButton(new Rect(mainPanel.x + 36f, top + 468f, buttonWidth, 50f), cameraView, titleMenuSelection == 3))
+                if (DrawTitleButton(new Rect(buttonLeft, top + 366f, buttonWidth, 46f), cameraView, titleMenuSelection == 3))
                 {
                     titleMenuSelection = 3;
                     ToggleSetting(3);
                 }
-                if (DrawTitleButton(new Rect(mainPanel.x + 36f, top + 530f, buttonWidth, 44f), "BACK TO MENU", titleMenuSelection == 4))
+                if (DrawTitleButton(new Rect(buttonLeft, top + 422f, buttonWidth, 42f), "BACK", titleMenuSelection == 4))
                 {
                     titleMenuPage = TitleMenuPage.Home;
                     titleMenuSelection = 0;
                 }
                 GUI.color = new Color(.66f, .91f, .94f);
-                GUI.Label(new Rect(mainPanel.x + 36f, top + 580f, buttonWidth, 24f), "LEFT / RIGHT  ±5%     MOUSE  DRAG TO SET", hintStyle);
+                GUI.Label(new Rect(buttonLeft, top + panelHeight - 44f, buttonWidth, 22f),
+                    controllerConnected ? "LEFT / RIGHT ADJUST  ·  A SELECT  ·  MOUSE DRAG" : "ARROWS ADJUST  ·  ENTER SELECT  ·  MOUSE DRAG", hintStyle);
             }
 
-            GUI.color = new Color(.48f, 1f, .94f);
-            GUI.Label(new Rect(sidePanel.x + 28f, top + 32f, sideWidth - 56f, 22f), "THE AERO COURT", titleEyebrowStyle);
-            GUI.color = Color.white;
-            GUI.Label(new Rect(sidePanel.x + 24f, top + 76f, sideWidth - 48f, 66f), IsSingles ? "1  ×  1" : "2  ×  2", titleStyle);
-            GUI.color = new Color(.82f, .96f, .99f);
-            GUI.Label(new Rect(sidePanel.x + 30f, top + 142f, sideWidth - 60f, 30f), IsSingles ? "SINGLES BADMINTON" : "BADMINTON DOUBLES", titleSubtitleStyle);
-            GUI.color = new Color(.27f, .7f, .78f, .72f);
-            GUI.DrawTexture(new Rect(sidePanel.x + 30f, top + 192f, sideWidth - 60f, 1f), Texture2D.whiteTexture);
-
-            GUI.color = new Color(.64f, .9f, .94f);
-            GUI.Label(new Rect(sidePanel.x + 32f, top + 220f, sideWidth - 64f, 30f),
-                IsSingles ? "YOU VS ONE RIVAL" : "YOU + PARTNER VS A PAIR", labelStyle);
-
-            GUI.color = new Color(.48f, 1f, .94f);
-            GUI.Label(new Rect(sidePanel.x + 32f, top + 282f, sideWidth - 64f, 20f), "RIVAL PACE", titleEyebrowStyle);
-            GUI.color = Color.white;
-            string pace = matchDifficulty == MatchDifficulty.Relaxed ? "SLOW" : matchDifficulty == MatchDifficulty.Elite ? "FAST" : "BALANCED";
-            GUI.Label(new Rect(sidePanel.x + 32f, top + 308f, sideWidth - 64f, 34f),
-                matchDifficulty.ToString().ToUpperInvariant() + "  ·  " + pace, titleSubtitleStyle);
-            int speedLevel = (int)matchDifficulty + 1;
-            float pipGap = 8f;
-            float pipWidth = Mathf.Min(34f, (sideWidth - 64f - pipGap * 2f) / 3f);
-            for (int i = 0; i < 3; i++)
-            {
-                GUI.color = i < speedLevel ? new Color(.42f, 1f, .88f, .98f) : new Color(.3f, .62f, .67f, .42f);
-                GUI.DrawTexture(new Rect(sidePanel.x + 32f + i * (pipWidth + pipGap), top + 350f, pipWidth, 6f), Texture2D.whiteTexture);
-            }
-
-            GUI.color = new Color(.11f, .41f, .5f, .88f);
-            GUI.Box(new Rect(sidePanel.x + 28f, top + panelHeight - 104f, sideWidth - 56f, 60f), GUIContent.none);
-            GUI.color = new Color(.49f, 1f, .94f);
-            GUI.Label(new Rect(sidePanel.x + 38f, top + panelHeight - 94f, sideWidth - 76f, 24f), "FIRST TO " + pointsToWin, titleEyebrowStyle);
-            GUI.color = new Color(.8f, .93f, .96f);
-            GUI.Label(new Rect(sidePanel.x + 38f, top + panelHeight - 68f, sideWidth - 76f, 24f), "WIN BY TWO", titleBodyStyle);
-
-            GUI.color = new Color(.61f, .82f, .87f);
-            GUI.Label(new Rect(left, top - 28f, panelWidth, 22f), "FRUTIGER BADMINTON   /   ABOVE THE CLOUDS", hintStyle);
             GUI.color = previous;
             GUI.matrix = previousMatrix;
+        }
+
+        void DrawRallyGuideContents(Rect area, bool controllerConnected)
+        {
+            string[] controls =
+            {
+                controllerConnected ? "LEFT STICK / D-PAD MOVE  ·  A JUMP  ·  RB DASH" : "WASD / ARROWS MOVE  ·  SPACE JUMP  ·  SHIFT DASH",
+                "MOVE TO THE RING, THEN TAP A SHOT TOWARD OPEN SPACE",
+                "WARM RING = IN REACH  ·  GOLD CUE = RIVAL SMASH",
+                controllerConnected ? "LB CLEAR  ·  HIGH + DEEP" : "Q / LEFT CLICK CLEAR  ·  HIGH + DEEP",
+                controllerConnected ? "X DROP  ·  SOFT + SHORT" : "E / RIGHT CLICK DROP  ·  SOFT + SHORT",
+                controllerConnected ? "B DRIVE  ·  FAST + FLAT" : "F DRIVE  ·  FAST + FLAT",
+                controllerConnected ? "Y SMASH  ·  JUMP FIRST" : "R SMASH  ·  JUMP FIRST",
+                "FIRST TO " + pointsToWin + "  ·  WIN BY TWO  ·  RALLY WINNER SERVES",
+                "SERVE DIAGONALLY  ·  ODD LEFT  ·  EVEN RIGHT"
+            };
+            for (int i = 0; i < controls.Length; i++)
+            {
+                GUI.color = i == 2 ? new Color(1f, .84f, .55f)
+                    : i >= 3 && i <= 6 ? ShotTint((ShotStyle)(i - 3))
+                    : new Color(.72f, .92f, .95f);
+                GUI.Label(new Rect(area.x, area.y + i * 26f, area.width, 24f), controls[i], labelStyle);
+            }
+            GUI.color = Color.white;
         }
 
         void DrawGlassPanel(Rect rect, Color top, Color bottom)
@@ -2953,51 +2902,51 @@ namespace FrutigerBadminton
 
         void DrawPauseMenu(bool controllerConnected)
         {
-            float panelWidth = Mathf.Min(480f, Screen.width - 32f);
-            float panelHeight = 452f;
+            float panelWidth = Mathf.Min(520f, Screen.width - 32f);
+            float panelHeight = pauseGuideActive ? 410f : 350f;
             float left = (Screen.width - panelWidth) * .5f;
             float top = (Screen.height - panelHeight) * .5f;
             DrawGlassPanel(new Rect(left, top, panelWidth, panelHeight),
                 new Color(.045f, .24f, .3f, .97f), new Color(.012f, .075f, .13f, .97f));
+
+            if (pauseGuideActive)
+            {
+                GUI.color = new Color(.55f, 1f, .92f);
+                GUI.Label(new Rect(left + 24f, top + 20f, panelWidth - 48f, 42f), "HOW TO PLAY", scoreStyle);
+                DrawRallyGuideContents(new Rect(left + 28f, top + 78f, panelWidth - 56f, 240f), controllerConnected);
+                if (DrawSelectedMenuButton(new Rect(left + 72f, top + 340f, panelWidth - 144f, 42f),
+                    "BACK TO PAUSE", true))
+                    pauseGuideActive = false;
+                GUI.color = Color.white;
+                return;
+            }
+
             GUI.color = new Color(.55f, 1f, .92f);
-            GUI.Label(new Rect(left + 24f, top + 18f, panelWidth - 48f, 46f), "RALLY PAUSED", scoreStyle);
-            GUI.color = Color.white;
-            GUI.Label(new Rect(left + 24f, top + 78f, panelWidth - 48f, 28f),
-                "Your score stays put while you pause.", hintStyle);
-            GUI.color = new Color(.55f, 1f, .92f);
-            GUI.Label(new Rect(left + 24f, top + 112f, panelWidth - 48f, 22f), "QUICK RALLY GUIDE", labelStyle);
-            GUI.color = new Color(.82f, .96f, .99f);
-            GUI.Label(new Rect(left + 24f, top + 140f, panelWidth - 48f, 20f),
-                controllerConnected ? "IN RALLY · STICK / D-PAD MOVE  ·  A JUMP" : "IN RALLY · WASD / ARROWS MOVE  ·  SPACE JUMP", hintStyle);
-            GUI.Label(new Rect(left + 24f, top + 162f, panelWidth - 48f, 20f),
-                controllerConnected ? "IN RALLY · LB CLEAR  ·  X DROP  ·  B DRIVE  ·  Y AIR SMASH" : "IN RALLY · Q CLEAR  ·  E DROP  ·  F DRIVE  ·  R AIR SMASH", hintStyle);
-            GUI.color = new Color(1f, .86f, .57f);
-            GUI.Label(new Rect(left + 24f, top + 184f, panelWidth - 48f, 20f),
-                "WARM RING = IN REACH  ·  GOLD = RIVAL SMASH", hintStyle);
-            GUI.color = new Color(.82f, .96f, .99f);
-            GUI.Label(new Rect(left + 24f, top + 206f, panelWidth - 48f, 20f),
-                "CLEAR HIGH  ·  DROP SHORT  ·  DRIVE FLAT  ·  SMASH IN AIR", hintStyle);
-            GUI.Label(new Rect(left + 24f, top + 228f, panelWidth - 48f, 20f),
-                "Tap a shot early to buffer it while you move.", hintStyle);
-            if (DrawSelectedMenuButton(new Rect(left + 95f, top + 270f, panelWidth - 190f, 42f), "RESUME RALLY", pauseMenuSelection == 0))
+            GUI.Label(new Rect(left + 24f, top + 20f, panelWidth - 48f, 42f), "PAUSED", scoreStyle);
+            if (DrawSelectedMenuButton(new Rect(left + 72f, top + 82f, panelWidth - 144f, 42f), "RESUME", pauseMenuSelection == 0))
             {
                 pauseMenuSelection = 0;
                 ActivatePauseMenuOption(0);
             }
-            if (DrawSelectedMenuButton(new Rect(left + 95f, top + 322f, panelWidth - 190f, 42f), "RESTART MATCH", pauseMenuSelection == 1))
+            if (DrawSelectedMenuButton(new Rect(left + 72f, top + 136f, panelWidth - 144f, 42f), "RESTART MATCH", pauseMenuSelection == 1))
             {
                 pauseMenuSelection = 1;
                 ActivatePauseMenuOption(1);
             }
-            if (DrawSelectedMenuButton(new Rect(left + 95f, top + 374f, panelWidth - 190f, 42f), "TITLE MENU", pauseMenuSelection == 2))
+            if (DrawSelectedMenuButton(new Rect(left + 72f, top + 190f, panelWidth - 144f, 42f), "HOW TO PLAY", pauseMenuSelection == 2))
             {
                 pauseMenuSelection = 2;
                 ActivatePauseMenuOption(2);
             }
+            if (DrawSelectedMenuButton(new Rect(left + 72f, top + 244f, panelWidth - 144f, 42f), "TITLE MENU", pauseMenuSelection == 3))
+            {
+                pauseMenuSelection = 3;
+                ActivatePauseMenuOption(3);
+            }
             string inputHint = controllerConnected
-                ? "STICK / D-PAD CHOOSE  ·  A SELECT  ·  B BACK"
-                : "ARROWS / WASD CHOOSE  ·  ENTER SELECT  ·  ESC BACK";
-            GUI.Label(new Rect(left + 24f, top + 420f, panelWidth - 48f, 24f), inputHint, hintStyle);
+                ? "STICK / D-PAD  ·  A SELECT  ·  B RESUME"
+                : "ARROWS / WASD  ·  ENTER SELECT  ·  ESC RESUME";
+            GUI.Label(new Rect(left + 24f, top + 306f, panelWidth - 48f, 20f), inputHint, hintStyle);
         }
 
         void DrawMatchEnd(bool controllerConnected)
@@ -3027,59 +2976,35 @@ namespace FrutigerBadminton
                 }
             }
 
-            float panelWidth = Mathf.Min(540f, Screen.width - 32f);
-            float panelHeight = 430f;
+            float panelWidth = Mathf.Min(520f, Screen.width - 32f);
+            float panelHeight = 300f;
             float left = (Screen.width - panelWidth) * .5f;
             float top = (Screen.height - panelHeight) * .5f;
             DrawGlassPanel(new Rect(left, top, panelWidth, panelHeight),
                 new Color(.045f, .24f, .3f, .97f), new Color(.012f, .075f, .13f, .97f));
             GUI.color = matchWon ? new Color(.55f, 1f, .83f) : new Color(1f, .63f, .69f);
-            GUI.Label(new Rect(left + 24f, top + 22f, panelWidth - 48f, 46f), matchWon ? "MATCH WON" : "MATCH LOST", scoreStyle);
+            GUI.Label(new Rect(left + 24f, top + 26f, panelWidth - 48f, 46f), matchWon ? "MATCH WON" : "MATCH LOST", scoreStyle);
             GUI.color = Color.white;
-            GUI.Label(new Rect(left + 24f, top + 72f, panelWidth - 48f, 40f), (IsSingles ? "SINGLES" : "DOUBLES") + "   " + playerScore + "  —  " + rivalScore, scoreStyle);
-            GUI.color = new Color(.68f, .91f, .95f);
-            GUI.Label(new Rect(left + 24f, top + 119f, panelWidth - 48f, 20f), "MATCH STATS", hintStyle);
-
-            const float statGap = 8f;
-            float statWidth = (panelWidth - 48f - statGap * 3f) / 4f;
-            float statTop = top + 145f;
-            string[] statNames = { "BEST RALLY", "SMASHES", IsSingles ? "PLAYER RETURNS" : "PARTNER SAVES", "AERO DASHES" };
-            int[] statValues = { longestRallyHits, smashesHit, IsSingles ? playerReturns : partnerReturns, dashUses };
-            for (int i = 0; i < statNames.Length; i++)
-            {
-                float x = left + 24f + i * (statWidth + statGap);
-                GUI.color = new Color(.06f, .23f, .29f, .96f);
-                GUI.Box(new Rect(x, statTop, statWidth, 78f), GUIContent.none);
-                GUI.color = new Color(.61f, .91f, .94f);
-                GUI.Label(new Rect(x + 4f, statTop + 8f, statWidth - 8f, 20f), statNames[i], scoreTeamStyle);
-                GUI.color = Color.white;
-                GUI.Label(new Rect(x + 4f, statTop + 30f, statWidth - 8f, 40f), statValues[i].ToString(), scoreStyle);
-            }
-
-            GUI.color = new Color(.08f, .27f, .32f, .92f);
-            GUI.Box(new Rect(left + 24f, top + 234f, panelWidth - 48f, 48f), GUIContent.none);
-            GUI.color = new Color(.82f, .98f, 1f);
-            GUI.Label(new Rect(left + 34f, top + 238f, panelWidth - 68f, 40f),
-                MatchHudSummary() + "  ·  RALLY WINNER SERVES  ·  ODD LEFT / EVEN RIGHT", upgradeDescriptionStyle);
-            GUI.color = Color.white;
-            GUI.Label(new Rect(left + 24f, top + 290f, panelWidth - 48f, 22f), "First to " + pointsToWin + "  ·  win by 2  ·  cap " + GetMatchScoreCap(), labelStyle);
-            GUI.Label(new Rect(left + 24f, top + 315f, panelWidth - 48f, 22f), "Serve from LEFT on odd points and RIGHT on even points.", hintStyle);
+            scoreStyle.fontSize = 25;
+            GUI.Label(new Rect(left + 24f, top + 90f, panelWidth - 48f, 42f),
+                (IsSingles ? "SINGLES" : "DOUBLES") + "   " + playerScore + "  —  " + rivalScore, scoreStyle);
+            scoreStyle.fontSize = 21;
             bool wasEnabled = GUI.enabled;
             GUI.enabled = wasEnabled && Time.frameCount > runEndOpenedFrame;
             float buttonWidth = (panelWidth - 60f) * .5f;
-            if (DrawSelectedMenuButton(new Rect(left + 24f, top + 348f, buttonWidth, 42f), "NEW MATCH", matchEndSelection == 0))
+            if (DrawSelectedMenuButton(new Rect(left + 24f, top + 166f, buttonWidth, 48f), "PLAY AGAIN", matchEndSelection == 0))
             {
                 matchEndSelection = 0;
                 StartNewMatch();
             }
-            if (DrawSelectedMenuButton(new Rect(left + 36f + buttonWidth, top + 348f, buttonWidth, 42f), "TITLE MENU", matchEndSelection == 1))
+            if (DrawSelectedMenuButton(new Rect(left + 36f + buttonWidth, top + 166f, buttonWidth, 48f), "TITLE MENU", matchEndSelection == 1))
             {
                 matchEndSelection = 1;
                 ReturnToTitle();
             }
             GUI.enabled = wasEnabled;
-            GUI.Label(new Rect(left + 24f, top + 394f, panelWidth - 48f, 22f),
-                controllerConnected ? "LEFT / RIGHT TO CHOOSE  ·  A SELECT  ·  B TITLE MENU" : "ARROWS TO CHOOSE  ·  ENTER SELECT  ·  ESC / M TITLE MENU", hintStyle);
+            GUI.Label(new Rect(left + 24f, top + 244f, panelWidth - 48f, 22f),
+                controllerConnected ? "LEFT / RIGHT  ·  A SELECT  ·  B TITLE MENU" : "LEFT / RIGHT  ·  ENTER SELECT  ·  ESC TITLE MENU", hintStyle);
         }
 
         string RunUpgradeSummary()

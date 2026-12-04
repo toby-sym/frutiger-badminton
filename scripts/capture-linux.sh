@@ -129,8 +129,8 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
   sleep 2
   xdotool key Escape
   sleep 1
-  # Exercise the title-menu settings before starting a match: keyboard navigation
-  # changes each saved audio level, then the pointer drags the SFX slider directly.
+  # Exercise the title-menu settings: keyboard changes both audio levels and the
+  # pointer drags the SFX slider directly.
   for key in Down Down Down Return; do
     xdotool key --clearmodifiers "$key"
     sleep 1
@@ -144,15 +144,22 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
   xdotool key Right
   sleep 2
   import -window root "$capture_dir/settings-keyboard-adjusted.png"
-  xdotool mousemove --window "$window" 700 594
+  xdotool mousemove --window "$window" 700 536
   xdotool mousedown 1
-  xdotool mousemove --window "$window" 870 594
+  xdotool mousemove --window "$window" 870 536
   xdotool mouseup 1
   sleep 2
   import -window root "$capture_dir/settings-mouse-adjusted.png"
   xdotool key Escape
   sleep 1
-  xdotool key Return
+  # Run the capture match at Elite doubles and first to 11 so a result screen
+  # is likely to appear during the extended scan.
+  xdotool key Left
+  sleep .6
+  for key in Down Down Left Left Down Return; do
+    xdotool key --clearmodifiers "$key"
+    sleep .6
+  done
   sleep 8
   import -window root "$capture_dir/court.png"
   xdotool windowsize "$window" 1280 720
@@ -160,17 +167,31 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
   import -window "$window" "$capture_dir/court-1280x720.png"
   xdotool key F1
   sleep 2
+  import -window "$window" "$capture_dir/full-controls-1280x720.png"
+  xdotool key F1
+  sleep 1
   import -window "$window" "$capture_dir/compact-controls-1280x720.png"
   xdotool key Escape
   sleep 1
-  import -window "$window" "$capture_dir/pause-rally-guide-1280x720.png"
-  xdotool key Escape
+  import -window "$window" "$capture_dir/pause-menu-1280x720.png"
+  for key in Down Down Return; do
+    xdotool key --clearmodifiers "$key"
+    sleep .5
+  done
   sleep 1
+  import -window "$window" "$capture_dir/pause-guide-1280x720.png"
   xdotool windowsize "$window" 1920 1080
   sleep 2
+  import -window root "$capture_dir/pause-guide-1920x1080.png"
+  xdotool key Escape
+  sleep 1
+  import -window root "$capture_dir/pause-menu-1920x1080.png"
+  xdotool key Escape
+  sleep 1
+  import -window root "$capture_dir/compact-controls.png"
   xdotool key F1
   sleep 2
-  import -window root "$capture_dir/compact-controls.png"
+  import -window root "$capture_dir/full-controls-1920x1080.png"
   xdotool key F1
   sleep 2
   # Keep the live rally at the smaller resolution to lighten software rendering
@@ -445,7 +466,6 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
     extended_dash_used="$dash_used"
     extended_last_buffer_attempt=0
     extended_last_serve_attempt=0
-    extended_receive_streak=0
     extended_restart_count=0
     extended_move_key=""
     printf "Extended rally HUD cue scan:\n" > "$capture_dir/extended-rally-cues.txt"
@@ -477,38 +497,40 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
         smash_contact_found=1
       fi
 
-      if grep -qE "receive[[:space:]]+next" <<< "$extended_hud_text"; then
-        extended_receive_streak=$((extended_receive_streak + 1))
-      else
-        extended_receive_streak=0
-      fi
-      if (( extended_receive_streak >= 6 )); then
+      if (( extended_attempt % 4 == 0 )); then
         extended_match_end_image="$capture_dir/extended-rally-match-end-crop.png"
-        convert "$extended_frame" -crop 320x80+480+155 +repage -resize 200% -colorspace Gray \
+        convert "$extended_frame" -crop 520x150+380+200 +repage -resize 200% -colorspace Gray \
           "$extended_match_end_image"
         extended_match_end_text="$(tesseract "$extended_match_end_image" stdout --psm 6 2>/dev/null | tr '[:upper:]' '[:lower:]')"
         if grep -qE "match[[:space:]]+(lost|won)" <<< "$extended_match_end_text"; then
           extended_restart_count=$((extended_restart_count + 1))
-          cp "$extended_frame" "$capture_dir/extended-rally-match-result-$extended_restart_count.png"
+          cp "$extended_frame" "$capture_dir/match-end-1280x720.png"
           printf "Sample %03d: %s\n" "$extended_attempt" \
             "$(printf "%s" "$extended_match_end_text" | tr "\n" " ")" \
             >> "$capture_dir/extended-rally-match-results.txt"
-          if (( extended_restart_count >= 3 )); then
-            printf "Stopped after %s completed scripted matches.\n" \
-              "$extended_restart_count" >> "$capture_dir/extended-rally-match-results.txt"
+          if (( extended_restart_count > 1 )); then
+            printf "Stopped after capturing a second completed match.\n" \
+              >> "$capture_dir/extended-rally-match-results.txt"
             break
           fi
-          printf "Sample %03d: started another match after the results screen.\n" \
-            "$extended_attempt" >> "$capture_dir/extended-rally-match-results.txt"
+          xdotool windowsize "$window" 1920 1080
+          sleep 2
+          import -window root "$capture_dir/match-end-1920x1080.png"
+          xdotool windowsize "$window" 1280 720
+          sleep 1
+          printf "Captured the result screen at 1280×720 and 1920×1080; resumed for additional serves.\n" \
+            >> "$capture_dir/extended-rally-match-results.txt"
+          if [[ -n "$active_move_key" ]]; then
+            xdotool keyup "$active_move_key"
+            active_move_key=""
+          fi
           xdotool key Return
           sleep 2
-          extended_receive_streak=0
           extended_last_buffer_attempt=0
           extended_last_serve_attempt=0
           extended_dash_used=0
           dash_used=0
-        else
-          extended_receive_streak=0
+          continue
         fi
       fi
 
