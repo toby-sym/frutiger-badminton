@@ -24,6 +24,7 @@ namespace FrutigerBadminton
         const float DefaultSfxVolume = .9f;
         const string MusicVolumePreference = "Frutiger.MusicVolume";
         const string SfxVolumePreference = "Frutiger.SfxVolume";
+        static readonly int[] MatchPointTargets = { 11, 15, 21 };
         static readonly Rect ControlsPanelRect = new Rect(16f, 16f, 320f, 360f);
         static readonly Rect CompactControlsPanelRect = new Rect(16f, 16f, 260f, 176f);
         static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
@@ -231,7 +232,8 @@ namespace FrutigerBadminton
             showControls = PlayerPrefs.GetInt("Frutiger.ShowControls", 1) != 0;
             matchMode = (MatchMode)Mathf.Clamp(PlayerPrefs.GetInt("Frutiger.MatchMode", (int)MatchMode.Singles), 0, 1);
             matchDifficulty = (MatchDifficulty)Mathf.Clamp(PlayerPrefs.GetInt("Frutiger.MatchDifficulty", (int)MatchDifficulty.Relaxed), 0, 2);
-            pointsToWin = PlayerPrefs.GetInt("Frutiger.MatchPoints", 21) == 15 ? 15 : 21;
+            int savedMatchPoints = PlayerPrefs.GetInt("Frutiger.MatchPoints", 21);
+            pointsToWin = savedMatchPoints == 11 || savedMatchPoints == 15 ? savedMatchPoints : 21;
             if (PlayerPrefs.HasKey("Frutiger.Fullscreen"))
                 Screen.fullScreen = PlayerPrefs.GetInt("Frutiger.Fullscreen") != 0;
             var playerObject = GameObject.Find("Player silhouette");
@@ -422,7 +424,7 @@ namespace FrutigerBadminton
                 if (titleMenuPage == TitleMenuPage.Settings && titleMenuSelection < 4 && (left || right))
                     AdjustSetting(titleMenuSelection, right ? 1f : -1f);
                 if (titleMenuPage == TitleMenuPage.MatchSetup && titleMenuSelection < 3 && (left || right))
-                    ToggleMatchOption(titleMenuSelection);
+                    AdjustMatchOption(titleMenuSelection, right ? 1 : -1);
                 if (back)
                 {
                     titleMenuPage = TitleMenuPage.Home;
@@ -514,6 +516,12 @@ namespace FrutigerBadminton
 
         void ToggleMatchOption(int option)
         {
+            AdjustMatchOption(option, 1);
+        }
+
+        void AdjustMatchOption(int option, int direction)
+        {
+            int step = direction < 0 ? -1 : 1;
             if (option == 0)
             {
                 matchMode = IsSingles ? MatchMode.ThreeVsThree : MatchMode.Singles;
@@ -522,12 +530,14 @@ namespace FrutigerBadminton
             }
             else if (option == 1)
             {
-                matchDifficulty = (MatchDifficulty)(((int)matchDifficulty + 1) % 3);
+                matchDifficulty = (MatchDifficulty)(((int)matchDifficulty + step + 3) % 3);
                 PlayerPrefs.SetInt("Frutiger.MatchDifficulty", (int)matchDifficulty);
             }
             else if (option == 2)
             {
-                pointsToWin = pointsToWin == 15 ? 21 : 15;
+                int targetIndex = pointsToWin == 11 ? 0 : pointsToWin == 15 ? 1 : 2;
+                targetIndex = (targetIndex + step + MatchPointTargets.Length) % MatchPointTargets.Length;
+                pointsToWin = MatchPointTargets[targetIndex];
                 PlayerPrefs.SetInt("Frutiger.MatchPoints", pointsToWin);
             }
             PlayerPrefs.Save();
@@ -1461,7 +1471,7 @@ namespace FrutigerBadminton
         {
             int highScore = Mathf.Max(playerScore, rivalScore);
             int lead = Mathf.Abs(playerScore - rivalScore);
-            int cap = pointsToWin == 21 ? 30 : 17;
+            int cap = GetMatchScoreCap();
             won = playerScore > rivalScore;
             return highScore >= cap || (highScore >= pointsToWin && lead >= 2);
         }
@@ -2330,7 +2340,7 @@ namespace FrutigerBadminton
 
         int GetMatchScoreCap()
         {
-            return pointsToWin == 21 ? 30 : 17;
+            return pointsToWin == 21 ? 30 : pointsToWin == 15 ? 17 : 13;
         }
 
         void DrawCompactControls(bool controllerConnected)
@@ -2538,7 +2548,7 @@ namespace FrutigerBadminton
                 float buttonWidth = mainWidth - 72f;
                 string mode = IsSingles ? "MODE     SINGLES  ·  1 VS 1" : "MODE     3 VS 3 TEAM";
                 string difficulty = "AI LEVEL     " + matchDifficulty.ToString().ToUpperInvariant();
-                string scoring = "POINTS     FIRST TO " + pointsToWin;
+                string scoring = pointsToWin == 11 ? "POINTS     QUICK · FIRST TO 11" : "POINTS     FIRST TO " + pointsToWin;
                 if (DrawTitleButton(new Rect(mainPanel.x + 36f, top + 282f, buttonWidth, 50f), mode, titleMenuSelection == 0))
                     ToggleMatchOption(0);
                 if (DrawTitleButton(new Rect(mainPanel.x + 36f, top + 344f, buttonWidth, 50f), difficulty, titleMenuSelection == 1))
