@@ -1918,7 +1918,9 @@ namespace FrutigerBadminton
 
             Color aqua = new Color(.3f, .98f, 1f);
             Color coral = new Color(1f, .53f, .43f);
-            Color tint = Color.Lerp(aqua, coral, urgency * .72f);
+            Color tint = flightShotStyle == ShotStyle.Smash
+                ? ShotTint(ShotStyle.Smash)
+                : Color.Lerp(aqua, coral, urgency * .72f);
             float brightness = Mathf.Lerp(.65f, 1f, urgency) * Mathf.Lerp(.82f, 1.12f, pulse);
             landingMarkerProperties.Clear();
             landingMarkerProperties.SetColor(BaseColorId, tint * brightness);
@@ -2222,7 +2224,9 @@ namespace FrutigerBadminton
         {
             if (playerServeReady) return compact ? "YOUR SERVE · TAP SHOT" : "SERVE  ·  Tap a shot";
             if (!shotInputBuffered && flightActive && playerMustReturn && CanPlayerReachShuttle())
-                return compact ? "HIT NOW · SHOT" : "HIT WINDOW  ·  Tap a shot";
+                return flightShotStyle == ShotStyle.Smash
+                    ? (compact ? "SMASH · HIT NOW" : "SMASH INBOUND  ·  Hit now")
+                    : (compact ? "HIT NOW · SHOT" : "HIT WINDOW  ·  Tap a shot");
             if (shotInputBuffered)
             {
                 if (bufferedShotStyle == ShotStyle.Smash && jumpHeight < .8f)
@@ -2236,6 +2240,14 @@ namespace FrutigerBadminton
                     ? (compact ? "HOLD" : "HOLD POSITION")
                     : (compact ? "GO " + direction : "MOVE " + direction);
                 return movement + " · " + shot + " READY";
+            }
+            if (flightActive && playerMustReturn && flightShotStyle == ShotStyle.Smash)
+            {
+                string direction = BufferedReturnDirection();
+                if (direction == "HOLD")
+                    return compact ? "SMASH IN · HOLD" : "SMASH INBOUND  ·  Brace at the ring";
+
+                return compact ? "SMASH IN · GO " + direction : "SMASH INBOUND  ·  Move " + direction + " to the ring";
             }
             if (servePending || !flightActive)
                 return playerServesNext ? (compact ? "SERVE NEXT" : "READY  ·  Serve next")
@@ -2253,6 +2265,8 @@ namespace FrutigerBadminton
         Color RallyGuidanceColor()
         {
             if (shotInputBuffered) return Color.Lerp(ShotTint(bufferedShotStyle), Color.white, .12f);
+            if (flightActive && playerMustReturn && flightShotStyle == ShotStyle.Smash)
+                return ShotTint(ShotStyle.Smash);
             if (flightActive && playerMustReturn && CanPlayerReachShuttle()) return new Color(1f, .62f, .57f);
             return new Color(.78f, .95f, .97f);
         }
