@@ -34,6 +34,25 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
   sleep 12
   import -window root "$capture_dir/title.png"
   xdotool windowfocus "$window"
+  # Capture the quick-match target and left/right navigation at both sizes.
+  xdotool key --clearmodifiers Down
+  sleep 1
+  xdotool key --clearmodifiers Return
+  sleep 2
+  for key in Down Down Left Left; do
+    xdotool key --clearmodifiers "$key"
+    sleep .5
+  done
+  sleep 1
+  import -window root "$capture_dir/match-setup-quick11.png"
+  xdotool windowsize "$window" 1280 720
+  sleep 2
+  import -window "$window" "$capture_dir/match-setup-quick11-1280x720.png"
+  xdotool windowsize "$window" 1920 1080
+  sleep 2
+  xdotool key Escape
+  sleep 1
+
   # Capture game-loop inputs and the payoff each shot creates.
   for key in Down Down Return; do
     xdotool key --clearmodifiers "$key"
