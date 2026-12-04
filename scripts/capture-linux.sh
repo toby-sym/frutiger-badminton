@@ -110,6 +110,7 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
   # This is a scripted input check; it does not measure Windows input feel.
   contact_window_found=0
   contact_shot_registered=0
+  shot_buffer_capture_saved=0
   dash_used=0
   for attempt in $(seq 1 24); do
     frame="$capture_dir/contact-window-search.png"
@@ -157,6 +158,21 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
     fi
 
     if [[ -n "$move_key" ]]; then
+      if (( shot_buffer_capture_saved == 0 )); then
+        # Capture the armed buffer before movement and OCR delays consume its
+        # short window, so the HUD meter itself can be inspected at 1280x720.
+        xdotool keydown --clearmodifiers q
+        sleep .1
+        xdotool keyup q
+        sleep .08
+        buffer_frame="$capture_dir/shot-buffer-meter.png"
+        buffer_hud="$capture_dir/shot-buffer-meter-hud.png"
+        import -window "$window" "$buffer_frame"
+        convert "$buffer_frame" -crop 360x280+0+0 +repage -resize 200% -colorspace Gray "$buffer_hud"
+        buffer_text="$(tesseract "$buffer_hud" stdout --psm 6 2>/dev/null | tr '[:upper:]' '[:lower:]')"
+        printf "HUD after an early Q: %s\n" "$(printf "%s" "$buffer_text" | tr "\n" " ")" > "$capture_dir/shot-buffer-meter-result.txt"
+        shot_buffer_capture_saved=1
+      fi
       xdotool keydown --clearmodifiers "$move_key"
       # Keep movement active long enough for a slow software-rendered frame
       # to read it before the next OCR check.
