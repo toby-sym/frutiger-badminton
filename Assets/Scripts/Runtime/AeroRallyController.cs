@@ -1312,7 +1312,7 @@ namespace FrutigerBadminton
             float rightCoverage = IsSingles ? Mathf.Abs(player.position.x - ActiveHalfWidth * .76f)
                 : Mathf.Min(Mathf.Abs(player.position.x - 2.2f), Mathf.Abs(partner.position.x - 2.2f), Mathf.Abs(partnerTwo.position.x - 2.2f));
             bool aimLeft = leftCoverage > rightCoverage || (Mathf.Approximately(leftCoverage, rightCoverage) && Random.value < .5f);
-            bool aimAtPlayer = Random.value < .35f;
+            bool aimAtPlayer = style == ShotStyle.Smash || Random.value < .35f;
             float inaccuracy = matchDifficulty == MatchDifficulty.Relaxed ? .75f
                 : matchDifficulty == MatchDifficulty.Elite ? .22f : .45f;
             float targetX = aimAtPlayer ? player.position.x + Random.Range(-inaccuracy, inaccuracy)
@@ -1321,21 +1321,28 @@ namespace FrutigerBadminton
                 targetZ = Mathf.Clamp(player.position.z + Random.Range(-.5f, .5f), -5.9f, -2.9f);
             Vector3 start = shuttle.position;
             Vector3 target = new Vector3(Mathf.Clamp(targetX, -ActiveHalfWidth + .25f, ActiveHalfWidth - .25f), GroundY + .11f, targetZ);
-            AeroHitEffect.Spawn(start, ShotTint(style), style == ShotStyle.Drive ? 1.08f : .95f);
+            AeroHitEffect.Spawn(start, ShotTint(style), style == ShotStyle.Smash ? 1.55f : style == ShotStyle.Drive ? 1.08f : .95f);
             PlayShotAudio(style);
             float duration = style == ShotStyle.Drop ? Random.Range(1.62f, 1.74f)
+                           : style == ShotStyle.Smash ? .78f
                            : style == ShotStyle.Drive ? Random.Range(1.27f, 1.36f)
                            : Random.Range(1.42f, 1.54f);
             Launch(start, target, duration, true, false, style);
-            if (returnerAnimation) returnerAnimation.Swing(false);
+            if (returnerAnimation) returnerAnimation.Swing(style == ShotStyle.Smash);
             rallyHits++;
             string shotName = style == ShotStyle.Drop ? "feather drop"
-                            : style == ShotStyle.Drive ? "glass drive" : "aqua clear";
+                            : style == ShotStyle.Drive ? "glass drive"
+                            : style == ShotStyle.Smash ? "sky smash" : "aqua clear";
             ShowMessage("Rival " + shotName + "  •  Rally " + rallyHits, .9f);
         }
 
         ShotStyle ChooseRivalShot()
         {
+            float smashChance = matchDifficulty == MatchDifficulty.Relaxed ? .12f
+                : matchDifficulty == MatchDifficulty.Elite ? .34f : .24f;
+            if (shuttle && shuttle.position.y >= GroundY + 2.05f && Random.value < smashChance)
+                return ShotStyle.Smash;
+
             float dropChance = rallyHits >= 3 ? .38f : .2f;
             float roll = Random.value;
             if (roll < dropChance) return ShotStyle.Drop;
