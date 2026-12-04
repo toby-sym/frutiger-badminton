@@ -2563,7 +2563,7 @@ namespace FrutigerBadminton
                     titleMenuSelection = 0;
                 }
                 GUI.color = new Color(.66f, .91f, .94f);
-                GUI.Label(new Rect(mainPanel.x + 36f, top + 574f, buttonWidth, 24f), "LEFT / RIGHT TO CHANGE  ·  A TO SELECT", hintStyle);
+                GUI.Label(new Rect(mainPanel.x + 36f, top + 574f, buttonWidth, 24f), "LEFT / RIGHT TO CHANGE  ·  ENTER / A TO SELECT", hintStyle);
             }
             else
             {

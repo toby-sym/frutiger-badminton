@@ -39,7 +39,17 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
   sleep 1
   xdotool key --clearmodifiers Return
   sleep 2
-  for key in Down Down Left Left; do
+  for key in Down Down Left; do
+    xdotool key --clearmodifiers "$key"
+    sleep .5
+  done
+  sleep 1
+  import -window root "$capture_dir/match-setup-15.png"
+  xdotool key --clearmodifiers Right
+  sleep .5
+  sleep 1
+  import -window root "$capture_dir/match-setup-21-after-right.png"
+  for key in Left Left; do
     xdotool key --clearmodifiers "$key"
     sleep .5
   done
