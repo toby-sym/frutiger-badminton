@@ -141,42 +141,70 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
   contact_shot_registered=0
   shot_buffer_capture_saved=0
   buffer_attempt_count=0
-  buffer_text="No guided incoming shot was observed."
-  dash_used=0
+  last_buffer_attempt=0
+  active_move_key=""
+  printf "Contact scan input actions:\n" > "$capture_dir/contact-window-inputs.txt"
+  ffmpeg -y -loglevel warning -f x11grab -framerate 12 -video_size 1280x720 \
+    -i "$DISPLAY" -t 5 -vf scale=960:-2 -c:v libx264 -preset ultrafast \
+    -pix_fmt yuv420p "$capture_dir/contact-window-approach.mp4" > "$capture_dir/contact-window-ffmpeg.log" 2>&1 &
+  contact_clip_pid=$!
   for attempt in $(seq 1 24); do
     frame="$capture_dir/contact-window-search.png"
     hud_image="$capture_dir/contact-window-hud.png"
+    message_image="$capture_dir/contact-window-message-hud.png"
     import -window "$window" "$frame"
+    if (( attempt <= 8 )); then
+      cp "$frame" "$capture_dir/contact-window-check-$(printf '%02d' "$attempt").png"
+    fi
     convert "$frame" -crop 360x280+0+0 +repage -resize 200% -colorspace Gray "$hud_image"
     hud_text="$(tesseract "$hud_image" stdout --psm 6 2>/dev/null | tr '[:upper:]' '[:lower:]')"
+    convert "$frame" -crop 1000x85+140+632 +repage -resize 200% -colorspace Gray "$message_image"
+    message_text="$(tesseract "$message_image" stdout --psm 6 2>/dev/null | tr '[:upper:]' '[:lower:]')"
     frame_text="$(printf "%s" "$hud_text" | tr "\n" " ")"
     printf "Frame %02d: %s\n" "$attempt" "$frame_text" >> "$capture_dir/contact-window-guidance.txt"
+
+    if grep -qE "clear[[:space:]-]*ready" <<< "$hud_text" && (( shot_buffer_capture_saved == 0 )); then
+      cp "$frame" "$capture_dir/shot-buffer-meter.png"
+      printf "The HUD confirmed the Q buffer: %s\n" "$frame_text" > "$capture_dir/shot-buffer-meter-result.txt"
+      shot_buffer_capture_saved=1
+    fi
+    if grep -qE "aqua[[:space:]-]*clear" <<< "$message_text"; then
+      cp "$frame" "$capture_dir/contact-window-shot.png"
+      printf "The rally banner confirmed a player clear during the guided approach: %s\n" \
+        "$(printf "%s" "$message_text" | tr "\n" " ")" > "$capture_dir/contact-window-shot-result.txt"
+      contact_shot_registered=1
+      break
+    fi
     if grep -qE "hit[[:space:]]*now|hit[[:space:]]*window" <<< "$hud_text"; then
       cp "$frame" "$capture_dir/contact-window.png"
       printf "The contact window appeared after %s cue checks.\n" "$attempt" > "$capture_dir/contact-window-result.txt"
       contact_window_found=1
-      # Fire a clear immediately on the detected contact cue and capture the
-      # next HUD frame so the artifact records whether the return registered.
+      if [[ -n "$active_move_key" ]]; then
+        xdotool keyup "$active_move_key"
+        active_move_key=""
+      fi
+      # The rally event banner can change quickly after contact, so sample it
+      # for several frames after sending the shot.
       xdotool keydown --clearmodifiers q
       sleep .16
       xdotool keyup q
-      sleep .12
-      reply="$capture_dir/contact-window-shot.png"
-      reply_hud="$capture_dir/contact-window-shot-hud.png"
-      reply_message="$capture_dir/contact-window-shot-message.png"
-      import -window "$window" "$reply"
-      convert "$reply" -crop 360x280+0+0 +repage -resize 200% -colorspace Gray "$reply_hud"
-      reply_text="$(tesseract "$reply_hud" stdout --psm 6 2>/dev/null | tr '[:upper:]' '[:lower:]')"
-      # The rally event banner is centered at the bottom of the 1280x720
-      # capture. Keep it separate from the compact controls HUD so a quick
-      # opponent reply cannot replace the hit message before OCR.
-      convert "$reply" -crop 1000x85+140+632 +repage -resize 200% -colorspace Gray "$reply_message"
-      reply_message_text="$(tesseract "$reply_message" stdout --psm 6 2>/dev/null | tr '[:upper:]' '[:lower:]')"
-      if grep -qE "aqua[[:space:]-]*clear" <<< "$reply_message_text"; then
-        printf "The scripted Q reached the rally event banner: %s\n" "$(printf "%s" "$reply_message_text" | tr "\n" " ")" > "$capture_dir/contact-window-shot-result.txt"
-        contact_shot_registered=1
-      else
-        printf "Q was pressed at contact, but the event banner showed no clear-hit confirmation: %s\n" "$(printf "%s" "$reply_message_text" | tr "\n" " ")" > "$capture_dir/contact-window-shot-result.txt"
+      for reply_attempt in $(seq 1 6); do
+        sleep .12
+        reply="$capture_dir/contact-window-shot.png"
+        reply_message="$capture_dir/contact-window-shot-message.png"
+        import -window "$window" "$reply"
+        convert "$reply" -crop 1000x85+140+632 +repage -resize 200% -colorspace Gray "$reply_message"
+        reply_message_text="$(tesseract "$reply_message" stdout --psm 6 2>/dev/null | tr '[:upper:]' '[:lower:]')"
+        if grep -qE "aqua[[:space:]-]*clear" <<< "$reply_message_text"; then
+          printf "The scripted Q reached the rally event banner: %s\n" \
+            "$(printf "%s" "$reply_message_text" | tr "\n" " ")" > "$capture_dir/contact-window-shot-result.txt"
+          contact_shot_registered=1
+          break
+        fi
+      done
+      if (( contact_shot_registered == 0 )); then
+        printf "Q was pressed at contact, but the event banner showed no clear-hit confirmation: %s\n" \
+          "$(printf "%s" "$reply_message_text" | tr "\n" " ")" > "$capture_dir/contact-window-shot-result.txt"
       fi
       break
     fi
@@ -189,57 +217,46 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
     fi
 
     if [[ -n "$move_key" ]]; then
-      if (( shot_buffer_capture_saved == 0 )); then
-        # Re-tap Q during guided incoming flight until the HUD confirms it is
-        # buffered. Software rendering can delay input by several frames, so
-        # do not treat a sent key as proof that the game received it.
+      if (( shot_buffer_capture_saved == 0 && (last_buffer_attempt == 0 || attempt - last_buffer_attempt >= 2) )); then
+        # Refresh clear while approaching; the Relaxed buffer lasts .7 seconds.
         buffer_attempt_count=$((buffer_attempt_count + 1))
         xdotool keydown --clearmodifiers q
-        sleep .16
+        sleep .12
         xdotool keyup q
-        sleep .04
-        buffer_frame="$capture_dir/shot-buffer-meter-attempt-$buffer_attempt_count.png"
-        buffer_hud="$capture_dir/shot-buffer-meter-attempt-$buffer_attempt_count-hud.png"
-        import -window "$window" "$buffer_frame"
-        convert "$buffer_frame" -crop 360x280+0+0 +repage -resize 200% -colorspace Gray "$buffer_hud"
-        buffer_text="$(tesseract "$buffer_hud" stdout --psm 6 2>/dev/null | tr '[:upper:]' '[:lower:]')"
-        printf "Attempt %02d: %s\n" "$buffer_attempt_count" "$(printf "%s" "$buffer_text" | tr "\n" " ")" >> "$capture_dir/shot-buffer-meter-attempts.txt"
-        if grep -qE "clear[[:space:]]*ready" <<< "$buffer_text"; then
-          cp "$buffer_frame" "$capture_dir/shot-buffer-meter.png"
-          printf "The HUD confirmed the Q buffer: %s\n" "$(printf "%s" "$buffer_text" | tr "\n" " ")" > "$capture_dir/shot-buffer-meter-result.txt"
-          shot_buffer_capture_saved=1
-        fi
+        last_buffer_attempt=$attempt
+        printf "Frame %02d: tapped Q to buffer a clear.\n" "$attempt" >> "$capture_dir/contact-window-inputs.txt"
       fi
-      xdotool keydown --clearmodifiers "$move_key"
-      # Keep movement active long enough for a slow software-rendered frame
-      # to read it before the next OCR check.
-      sleep .12
-      if (( dash_used == 0 )); then
-        xdotool keydown Shift_L
-        sleep .25
-        xdotool keyup Shift_L
-        dash_used=1
-      else
-        sleep .58
+      if [[ "$active_move_key" != "$move_key" ]]; then
+        if [[ -n "$active_move_key" ]]; then xdotool keyup "$active_move_key"; fi
+        xdotool keydown --clearmodifiers "$move_key"
+        active_move_key=$move_key
       fi
-      xdotool keyup "$move_key"
-      # Try a buffered clear at the end of each guided approach. The HUD still
-      # decides whether the player actually reached the shuttle.
-      xdotool keydown --clearmodifiers q
-      sleep .16
-      xdotool keyup q
+      printf "Frame %02d: holding %s toward the latest HUD cue.\n" "$attempt" "$move_key" >> "$capture_dir/contact-window-inputs.txt"
+      # Keep direction held through the next cue check instead of waiting idle.
+      sleep .08
     else
-      sleep .35
+      if [[ -n "$active_move_key" ]]; then
+        xdotool keyup "$active_move_key"
+        active_move_key=""
+      fi
+      sleep .08
     fi
-    sleep .05
   done
-  if (( contact_window_found == 0 )); then
+  if [[ -n "$active_move_key" ]]; then xdotool keyup "$active_move_key"; fi
+  wait "$contact_clip_pid"
+  if (( contact_shot_registered == 1 && contact_window_found == 0 )); then
+    printf "A player clear banner confirmed contact during the guided approach; no separate HIT NOW frame was captured.\n" \
+      > "$capture_dir/contact-window-result.txt"
+  elif (( contact_window_found == 0 )); then
     import -window "$window" "$capture_dir/contact-window-not-reached.png"
     printf "The scripted movement did not enter the contact window.\n" > "$capture_dir/contact-window-result.txt"
-    printf "No shot was attempted because the contact window was not observed.\n" > "$capture_dir/contact-window-shot-result.txt"
+    if (( contact_shot_registered == 0 )); then
+      printf "No clear-hit banner was observed during the guided approach.\n" > "$capture_dir/contact-window-shot-result.txt"
+    fi
   fi
   if (( shot_buffer_capture_saved == 0 )); then
-    printf "Q was sent during guided movement, but the capture never observed a CLEAR READY cue: %s\n" "$(printf "%s" "$buffer_text" | tr "\n" " ")" > "$capture_dir/shot-buffer-meter-result.txt"
+    printf "Q was tapped %s times, but the capture never observed a CLEAR READY cue.\n" \
+      "$buffer_attempt_count" > "$capture_dir/shot-buffer-meter-result.txt"
   fi
 
   shot_key_index=0
