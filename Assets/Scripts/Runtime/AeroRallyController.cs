@@ -2536,8 +2536,11 @@ namespace FrutigerBadminton
             GUI.Label(new Rect(28f, 111f, 276f, 18f), controllerConnected
                 ? "STICK MOVE · A JUMP · RB DASH"
                 : "WASD MOVE · SPACE JUMP · SHIFT DASH", hintStyle);
-            GUI.Label(new Rect(28f, 129f, 276f, 18f), controllerConnected
-                ? "SELECT GUIDE · START PAUSE" : "F1 GUIDE · ESC PAUSE", hintStyle);
+            bool dashReady = dashCooldown <= 0f;
+            GUI.color = dashReady ? new Color(.58f, 1f, .84f) : new Color(.94f, .79f, .68f);
+            string dashCue = (controllerConnected ? "RB " : "SHIFT ") + (dashReady ? "READY" : "CHARGING")
+                + (controllerConnected ? " · SELECT GUIDE · START PAUSE" : " · F1 GUIDE · ESC PAUSE");
+            GUI.Label(new Rect(28f, 129f, 276f, 18f), dashCue, hintStyle);
             GUI.color = Color.white;
         }
 
