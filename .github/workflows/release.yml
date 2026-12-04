@@ -82,8 +82,9 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git checkout -B release origin/release
-          git merge --no-edit $betaCommit
-          if ($LASTEXITCODE -ne 0) { throw 'Could not merge the exact approved beta commit into release.' }
+          git merge --ff-only $betaCommit
+          if ($LASTEXITCODE -ne 0) { throw 'Could not fast-forward release to the exact approved beta commit.' }
+          if ((git rev-parse HEAD).Trim() -ne $betaCommit) { throw 'The release source is not the exact approved beta commit.' }
           git merge-base --is-ancestor $betaCommit HEAD
           if ($LASTEXITCODE -ne 0) { throw 'The release branch does not contain the approved beta commit.' }
           $version = $stableTag.Substring(1)
