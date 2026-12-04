@@ -224,7 +224,7 @@ namespace FrutigerBadminton
             courtLevelView = PlayerPrefs.GetInt("Frutiger.CourtLevelView", 1) != 0;
             showControls = PlayerPrefs.GetInt("Frutiger.ShowControls", 1) != 0;
             matchMode = (MatchMode)Mathf.Clamp(PlayerPrefs.GetInt("Frutiger.MatchMode", (int)MatchMode.Singles), 0, 1);
-            matchDifficulty = (MatchDifficulty)Mathf.Clamp(PlayerPrefs.GetInt("Frutiger.MatchDifficulty", (int)MatchDifficulty.Club), 0, 2);
+            matchDifficulty = (MatchDifficulty)Mathf.Clamp(PlayerPrefs.GetInt("Frutiger.MatchDifficulty", (int)MatchDifficulty.Relaxed), 0, 2);
             pointsToWin = PlayerPrefs.GetInt("Frutiger.MatchPoints", 21) == 15 ? 15 : 21;
             if (PlayerPrefs.HasKey("Frutiger.Fullscreen"))
                 Screen.fullScreen = PlayerPrefs.GetInt("Frutiger.Fullscreen") != 0;
@@ -2447,6 +2447,9 @@ namespace FrutigerBadminton
                     GUI.color = i >= 4 ? ShotTint((ShotStyle)(i - 4)) : new Color(.66f, .91f, .94f);
                     GUI.Label(new Rect(mainPanel.x + 40f, top + 277f + i * 26f, mainWidth - 80f, 25f), controls[i], labelStyle);
                 }
+                GUI.color = new Color(.69f, .92f, .95f);
+                GUI.Label(new Rect(mainPanel.x + 40f, top + 484f, mainWidth - 80f, 20f),
+                    "AI STARTS " + matchDifficulty.ToString().ToUpperInvariant() + "  ·  CHANGE IN MATCH SETUP", hintStyle);
                 if (DrawTitleButton(new Rect(mainPanel.x + 36f, top + 504f, mainWidth - 72f, 50f), "BACK TO MENU", true))
                 {
                     titleMenuPage = TitleMenuPage.Home;
