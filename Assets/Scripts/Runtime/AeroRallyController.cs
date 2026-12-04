@@ -2302,7 +2302,7 @@ namespace FrutigerBadminton
                 controllerConnected ? "Y smash" : "R smash", ShotStyle.Smash);
             GUI.color = new Color(.68f, .89f, .93f);
             GUI.Label(new Rect(28f, 110f, 236f, 20f),
-                controllerConnected ? "STICK / D-PAD MOVE · A JUMP" : "WASD / ARROWS MOVE · SPACE JUMP", hintStyle);
+                controllerConnected ? "STICK MOVE · A JUMP" : "WASD MOVE · SPACE JUMP", hintStyle);
             GUI.color = new Color(.78f, .95f, .97f);
             float dashDuration = Mathf.Max(.55f, 1.05f - upgradeLevels[(int)SoloUpgrade.TurboDash] * .1f);
             float dashReady = 1f - Mathf.Clamp01(dashCooldown / dashDuration);
