@@ -2031,6 +2031,11 @@ namespace FrutigerBadminton
                 scoreTeamStyle = new GUIStyle(GUI.skin.label) { fontSize = 11, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
                 labelStyle = new GUIStyle(GUI.skin.label) { fontSize = 14, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft };
                 upgradeButtonStyle = new GUIStyle(GUI.skin.button) { fontSize = 14, fontStyle = FontStyle.Bold };
+                Color actionButtonText = new Color(.84f, .98f, 1f);
+                upgradeButtonStyle.normal.textColor = actionButtonText;
+                upgradeButtonStyle.hover.textColor = actionButtonText;
+                upgradeButtonStyle.active.textColor = actionButtonText;
+                upgradeButtonStyle.focused.textColor = actionButtonText;
                 upgradeDescriptionStyle = new GUIStyle(labelStyle)
                 {
                     fontSize = 13,
@@ -2079,7 +2084,6 @@ namespace FrutigerBadminton
                 labelStyle.normal.textColor = new Color(.82f, .98f, 1f);
                 upgradeDescriptionStyle.normal.textColor = new Color(.82f, .98f, 1f);
                 hintStyle.normal.textColor = new Color(.68f, .89f, .93f);
-                upgradeButtonStyle.normal.textColor = new Color(.03f, .18f, .2f);
                 upgradeChipStyle.normal.textColor = Color.white;
                 titleStyle.normal.textColor = Color.white;
                 titleEyebrowStyle.normal.textColor = new Color(.47f, 1f, .94f);
