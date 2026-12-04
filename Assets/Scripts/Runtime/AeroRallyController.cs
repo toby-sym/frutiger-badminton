@@ -2237,7 +2237,7 @@ namespace FrutigerBadminton
             if (playerServeReady) return compact ? "YOUR SERVE · TAP SHOT" : "SERVE  ·  Tap a shot";
             if (!shotInputBuffered && flightActive && playerMustReturn && CanPlayerReachShuttle())
                 return flightShotStyle == ShotStyle.Smash
-                    ? (compact ? "SMASH · HIT NOW" : "SMASH INBOUND  ·  Hit now")
+                    ? (compact ? "SMASH IN · HIT NOW" : "SMASH INBOUND  ·  Hit now")
                     : (compact ? "HIT NOW · SHOT" : "HIT WINDOW  ·  Tap a shot");
             if (shotInputBuffered)
             {
@@ -2259,7 +2259,7 @@ namespace FrutigerBadminton
                 if (direction == "HOLD")
                     return compact ? "SMASH IN · HOLD · TAP SHOT" : "SMASH INBOUND  ·  Hold, tap a shot";
 
-                return compact ? "SMASH · GO " + direction + " · TAP SHOT"
+                return compact ? "SMASH IN · GO " + direction + " · TAP SHOT"
                     : "SMASH INBOUND  ·  Move " + direction + "  ·  Tap shot";
             }
             if (servePending || !flightActive)

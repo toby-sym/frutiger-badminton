@@ -13,6 +13,9 @@ export ALSA_CONFIG_PATH="$capture_dir/asound.conf"
 export capture_dir player
 xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
   set -euo pipefail
+  is_smash_warning_cue() {
+    grep -qE "smash[[:space:]-]*in|smash.*go[[:space:]]*(left|right|in|back)" <<< "$1"
+  }
   export LIBGL_ALWAYS_SOFTWARE=1
   "$player" -screen-fullscreen 0 -screen-width 1920 -screen-height 1080 -force-glcore -noaudio -logFile "$capture_dir/player.log" &
   player_pid=$!
@@ -240,7 +243,7 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
       shot_buffer_capture_saved=1
     fi
     if grep -qE "clear[[:space:]-]*ready" <<< "$hud_text"; then shot_buffer_active=1; fi
-    if grep -qE "smash[[:space:]-]*in" <<< "$hud_text"; then
+    if is_smash_warning_cue "$hud_text"; then
       if (( smash_warning_found == 0 )); then
         cp "$frame" "$capture_dir/incoming-smash-warning.png"
         printf "The incoming smash warning appeared after %s cue checks: %s\n" \
@@ -433,7 +436,7 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
       extended_frame_text="$(printf "%s" "$extended_hud_text" | tr "\n" " ")"
       printf "Sample %03d: %s\n" "$extended_attempt" "$extended_frame_text" >> "$capture_dir/extended-rally-cues.txt"
 
-      if grep -qE "smash[[:space:]-]*in" <<< "$extended_hud_text"; then
+      if is_smash_warning_cue "$extended_hud_text"; then
         if (( smash_warning_found == 0 )); then
           cp "$extended_frame" "$capture_dir/incoming-smash-warning.png"
           printf "The incoming smash warning appeared during the extended rally at sample %s: %s\n" \
@@ -511,8 +514,8 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
         xdotool keyup "$active_move_key"
         active_move_key=""
       fi
-      if grep -qE "return|smash[[:space:]-]*in|hit[[:space:]]*now|hold.*(watch|tap|buffer)" \
-        <<< "$extended_hud_text" \
+      if { grep -qE "return|hit[[:space:]]*now|hold.*(watch|tap|buffer)" <<< "$extended_hud_text" \
+           || is_smash_warning_cue "$extended_hud_text"; } \
         && (( extended_last_buffer_attempt == 0 || extended_attempt - extended_last_buffer_attempt >= 2 )); then
         xdotool keydown --clearmodifiers q
         sleep .08
