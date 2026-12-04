@@ -142,7 +142,9 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
   shot_buffer_capture_saved=0
   buffer_attempt_count=0
   last_buffer_attempt=0
+  banner_check_due=0
   active_move_key=""
+  dash_used=0
   printf "Contact scan input actions:\n" > "$capture_dir/contact-window-inputs.txt"
   ffmpeg -y -loglevel warning -f x11grab -framerate 12 -video_size 1280x720 \
     -i "$DISPLAY" -t 5 -vf scale=960:-2 -c:v libx264 -preset ultrafast \
@@ -150,16 +152,14 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
   contact_clip_pid=$!
   for attempt in $(seq 1 24); do
     frame="$capture_dir/contact-window-search.png"
-    hud_image="$capture_dir/contact-window-hud.png"
+    hud_image="$capture_dir/contact-window-guidance-crop.png"
     message_image="$capture_dir/contact-window-message-hud.png"
     import -window "$window" "$frame"
     if (( attempt <= 8 )); then
       cp "$frame" "$capture_dir/contact-window-check-$(printf '%02d' "$attempt").png"
     fi
-    convert "$frame" -crop 360x280+0+0 +repage -resize 200% -colorspace Gray "$hud_image"
-    hud_text="$(tesseract "$hud_image" stdout --psm 6 2>/dev/null | tr '[:upper:]' '[:lower:]')"
-    convert "$frame" -crop 1000x85+140+632 +repage -resize 200% -colorspace Gray "$message_image"
-    message_text="$(tesseract "$message_image" stdout --psm 6 2>/dev/null | tr '[:upper:]' '[:lower:]')"
+    convert "$frame" -crop 280x32+20+42 +repage -resize 200% -colorspace Gray "$hud_image"
+    hud_text="$(tesseract "$hud_image" stdout --psm 7 2>/dev/null | tr '[:upper:]' '[:lower:]')"
     frame_text="$(printf "%s" "$hud_text" | tr "\n" " ")"
     printf "Frame %02d: %s\n" "$attempt" "$frame_text" >> "$capture_dir/contact-window-guidance.txt"
 
@@ -168,12 +168,17 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
       printf "The HUD confirmed the Q buffer: %s\n" "$frame_text" > "$capture_dir/shot-buffer-meter-result.txt"
       shot_buffer_capture_saved=1
     fi
-    if grep -qE "aqua[[:space:]-]*clear" <<< "$message_text"; then
-      cp "$frame" "$capture_dir/contact-window-shot.png"
-      printf "The rally banner confirmed a player clear during the guided approach: %s\n" \
-        "$(printf "%s" "$message_text" | tr "\n" " ")" > "$capture_dir/contact-window-shot-result.txt"
-      contact_shot_registered=1
-      break
+    if (( banner_check_due > 0 && attempt >= banner_check_due )); then
+      convert "$frame" -crop 1000x85+140+632 +repage -resize 200% -colorspace Gray "$message_image"
+      message_text="$(tesseract "$message_image" stdout --psm 7 2>/dev/null | tr '[:upper:]' '[:lower:]')"
+      banner_check_due=0
+      if grep -qE "aqua[[:space:]-]*clear" <<< "$message_text"; then
+        cp "$frame" "$capture_dir/contact-window-shot.png"
+        printf "The rally banner confirmed a player clear during the guided approach: %s\n" \
+          "$(printf "%s" "$message_text" | tr "\n" " ")" > "$capture_dir/contact-window-shot-result.txt"
+        contact_shot_registered=1
+        break
+      fi
     fi
     if grep -qE "hit[[:space:]]*now|hit[[:space:]]*window" <<< "$hud_text"; then
       cp "$frame" "$capture_dir/contact-window.png"
@@ -224,12 +229,22 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
         sleep .12
         xdotool keyup q
         last_buffer_attempt=$attempt
+        banner_check_due=$((attempt + 1))
         printf "Frame %02d: tapped Q to buffer a clear.\n" "$attempt" >> "$capture_dir/contact-window-inputs.txt"
       fi
       if [[ "$active_move_key" != "$move_key" ]]; then
         if [[ -n "$active_move_key" ]]; then xdotool keyup "$active_move_key"; fi
         xdotool keydown --clearmodifiers "$move_key"
         active_move_key=$move_key
+      fi
+      if (( dash_used == 0 )); then
+        # Use the ready dash once on the first live direction cue, while keeping
+        # that direction held so the dash travels toward the recommended spot.
+        xdotool keydown Shift_L
+        sleep .18
+        xdotool keyup Shift_L
+        dash_used=1
+        printf "Frame %02d: dashed toward the first live cue.\n" "$attempt" >> "$capture_dir/contact-window-inputs.txt"
       fi
       printf "Frame %02d: holding %s toward the latest HUD cue.\n" "$attempt" "$move_key" >> "$capture_dir/contact-window-inputs.txt"
       # Keep direction held through the next cue check instead of waiting idle.
