@@ -1348,9 +1348,11 @@ namespace FrutigerBadminton
 
         ShotStyle ChooseRivalShot()
         {
-            float smashChance = matchDifficulty == MatchDifficulty.Relaxed ? .12f
-                : matchDifficulty == MatchDifficulty.Elite ? .34f : .24f;
-            if (shuttle && shuttle.position.y >= GroundY + 2.05f && Random.value < smashChance)
+            float smashChance = matchDifficulty == MatchDifficulty.Relaxed ? .18f
+                : matchDifficulty == MatchDifficulty.Elite ? .42f : .3f;
+            // Let clear-height returns create more visible attacking chances while
+            // keeping the smash gated to a genuinely high shuttle.
+            if (shuttle && shuttle.position.y >= GroundY + 1.9f && Random.value < smashChance)
                 return ShotStyle.Smash;
 
             float dropChance = rallyHits >= 3 ? .38f : .2f;
