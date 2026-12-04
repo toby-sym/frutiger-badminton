@@ -1,5 +1,6 @@
 # Current status
 
+- A queued shot’s countdown now brightens toward white and gains a moving edge glint in its last quarter-second; shot timing is unchanged. Windows build and Linux visual verification are pending.
 - The shot-buffer meter now keeps a faint aqua track visible at rest and fills in the selected shot colour while buffered. Windows x64 Development build `47288837631` passed. Linux capture `47288838343` showed the compact track beneath `YOUR SERVE · TAP SHOT` at 1280×720 without overlap and had no targeted runtime, assertion, shader, or C# errors. It did not show an active buffer or reach contact, so live shot timing and the active countdown remain unverified.
 
 - Project version is Unity 6000.0.64f1 with URP 17.0.4.

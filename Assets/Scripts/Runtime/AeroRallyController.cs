@@ -2357,8 +2357,19 @@ namespace FrutigerBadminton
             if (shotInputBuffered)
             {
                 float remaining = Mathf.Clamp01(shotInputBufferRemaining / ActiveShotInputBufferDuration);
-                GUI.color = ShotTint(bufferedShotStyle);
-                GUI.DrawTexture(new Rect(rect.x, rect.y, rect.width * remaining, rect.height), Texture2D.whiteTexture);
+                float fillWidth = rect.width * remaining;
+                float urgency = 1f - Mathf.Clamp01(shotInputBufferRemaining / .25f);
+                float pulse = .5f + .5f * Mathf.Sin(Time.unscaledTime * 18f);
+                Color shotTint = ShotTint(bufferedShotStyle);
+                GUI.color = Color.Lerp(shotTint, Color.white, urgency * (.1f + pulse * .28f));
+                GUI.DrawTexture(new Rect(rect.x, rect.y, fillWidth, rect.height), Texture2D.whiteTexture);
+
+                if (urgency > 0f && fillWidth > 2f)
+                {
+                    float markerWidth = Mathf.Min(3f, fillWidth);
+                    GUI.color = new Color(1f, 1f, 1f, urgency * (.32f + pulse * .5f));
+                    GUI.DrawTexture(new Rect(rect.x + fillWidth - markerWidth, rect.y, markerWidth, rect.height), Texture2D.whiteTexture);
+                }
             }
             GUI.color = previous;
         }
