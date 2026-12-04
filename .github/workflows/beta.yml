@@ -186,7 +186,7 @@ jobs:
           $releaseNotes = @(
             "# Frutiger Badminton $env:BETA_TAG",
             '',
-            'The first offline Windows x64 beta for Toby’s playtest.',
+            'The first offline Windows x64 beta for playtesting.',
             '',
             '## Included',
             '- Play singles or authentic 2v2 doubles with doubles formations and court coverage.',
