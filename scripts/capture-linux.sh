@@ -166,7 +166,7 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
         # do not treat a sent key as proof that the game received it.
         buffer_attempt_count=$((buffer_attempt_count + 1))
         xdotool keydown --clearmodifiers q
-        sleep .08
+        sleep .16
         xdotool keyup q
         sleep .04
         buffer_frame="$capture_dir/shot-buffer-meter-attempt-$buffer_attempt_count.png"
