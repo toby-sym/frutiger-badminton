@@ -131,14 +131,20 @@ xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c '
       sleep .12
       reply="$capture_dir/contact-window-shot.png"
       reply_hud="$capture_dir/contact-window-shot-hud.png"
+      reply_message="$capture_dir/contact-window-shot-message.png"
       import -window "$window" "$reply"
       convert "$reply" -crop 360x280+0+0 +repage -resize 200% -colorspace Gray "$reply_hud"
       reply_text="$(tesseract "$reply_hud" stdout --psm 6 2>/dev/null | tr '[:upper:]' '[:lower:]')"
-      if grep -qE "aqua[[:space:]]+clear|rally[[:space:]]+[0-9]+" <<< "$reply_text"; then
-        printf "The immediate Q return registered: %s\n" "$(printf "%s" "$reply_text" | tr "\n" " ")" > "$capture_dir/contact-window-shot-result.txt"
+      # The rally event banner is centered at the bottom of the 1280x720
+      # capture. Keep it separate from the compact controls HUD so a quick
+      # opponent reply cannot replace the hit message before OCR.
+      convert "$reply" -crop 1000x85+140+632 +repage -resize 200% -colorspace Gray "$reply_message"
+      reply_message_text="$(tesseract "$reply_message" stdout --psm 6 2>/dev/null | tr '[:upper:]' '[:lower:]')"
+      if grep -qE "aqua[[:space:]-]*clear" <<< "$reply_message_text"; then
+        printf "The scripted Q reached the rally event banner: %s\n" "$(printf "%s" "$reply_message_text" | tr "\n" " ")" > "$capture_dir/contact-window-shot-result.txt"
         contact_shot_registered=1
       else
-        printf "Q was pressed at contact, but the next frame showed no clear-hit confirmation: %s\n" "$(printf "%s" "$reply_text" | tr "\n" " ")" > "$capture_dir/contact-window-shot-result.txt"
+        printf "Q was pressed at contact, but the event banner showed no clear-hit confirmation: %s\n" "$(printf "%s" "$reply_message_text" | tr "\n" " ")" > "$capture_dir/contact-window-shot-result.txt"
       fi
       break
     fi
