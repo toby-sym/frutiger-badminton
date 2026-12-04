@@ -1298,9 +1298,11 @@ namespace FrutigerBadminton
                 return false;
 
             Vector3 target = ChooseAutomaticShotTarget(style);
-            float duration = style == ShotStyle.Clear ? 1.48f
+            // Clears trade arrival time for a higher, deeper arc; drives reach
+            // the mid-court lane sooner with a flatter flight.
+            float duration = style == ShotStyle.Clear ? 1.58f
                            : style == ShotStyle.Drop ? 1.27f
-                           : style == ShotStyle.Drive ? 1.22f
+                           : style == ShotStyle.Drive ? 1.2f
                            : .83f;
             AeroHitEffect.Spawn(shuttle.position, PlayerShotTint(style), style == ShotStyle.Smash ? 1.55f : 1f);
             PlayShotAudio(style);
@@ -1482,8 +1484,8 @@ namespace FrutigerBadminton
             PlayShotAudio(style);
             float duration = style == ShotStyle.Drop ? Random.Range(1.62f, 1.74f)
                            : style == ShotStyle.Smash ? 1f
-                           : style == ShotStyle.Drive ? Random.Range(1.27f, 1.36f)
-                           : Random.Range(1.42f, 1.54f);
+                           : style == ShotStyle.Drive ? Random.Range(1.2f, 1.28f)
+                           : Random.Range(1.56f, 1.66f);
             Launch(start, target, duration, true, false, style);
             if (returnerAnimation) returnerAnimation.Swing(style == ShotStyle.Smash);
             rallyHits++;
